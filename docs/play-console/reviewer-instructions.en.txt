@@ -1,7 +1,7 @@
 Figurr does not require a developer account, login, subscription, invitation, pairing code or payment. Creation and editing work offline.
 
 1. Open Figurr. If needed, select About > App language > English.
-2. Choose Create and import > Photos and videos. Select three test images of your own to create a static pack. Android's document picker grants access only to selected files.
+2. On Library, tap + Sticker and select three test images. Review the selection, choose Create a new pack, and confirm. To import more stickers into that pack later, open it and tap + Sticker.
 3. Open a sticker and choose Edit. Adjust the image or add audio. To test optional voice recording, choose Audio > Record my voice and grant microphone permission when prompted. Stop recording, choose Use this recording, then save. Do not use private media.
 4. To test animations, import short videos or animated files into a separate animated pack. Video conversion starts only after choosing Convert and save.
 5. Review the saved result. The preview starts paused; tap Play to start it.

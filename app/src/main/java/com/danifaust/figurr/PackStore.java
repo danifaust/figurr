@@ -60,6 +60,48 @@ final class PackStore {
         if(replaceCover||items.length()==0){p.remove("cover");p.remove("coverSticker");}
         save(p);return replaceCover&&items.length()>0;
     }
+    synchronized void transferSticker(String sourceId,String stickerId,String targetId)throws Exception{
+        if(sourceId.equals(targetId))throw new IOException(UiText.t("Escolha outro pacote."));
+        JSONObject sourcePack=pack(sourceId),targetPack=pack(targetId);
+        JSONArray sourceItems=sourcePack.getJSONArray("stickers"),targetItems=targetPack.getJSONArray("stickers");
+        if(sourcePack.getBoolean("animated")!=targetPack.getBoolean("animated"))
+            throw new IOException(UiText.t("Separe as figurinhas estáticas e animadas em pacotes diferentes."));
+        if(targetItems.length()>=Rules.MAX_ITEMS)throw new IOException(UiText.t("O pacote já tem 30 figurinhas."));
+
+        int index=0;
+        while(index<sourceItems.length()&&!stickerId.equals(sourceItems.getJSONObject(index).getString("id")))index++;
+        if(index==sourceItems.length())throw new IOException(UiText.t("Figurinha não encontrada."));
+        JSONObject sticker=sourceItems.getJSONObject(index);
+        File from=directory(sourceId),to=directory(targetId);
+        for(String key:new String[]{"image","sound"}){
+            if(!sticker.has(key))continue;
+            String filename=sticker.getString(key);
+            String copy=UUID.randomUUID()+"."+Rules.extension(filename);
+            Files.copy(Rules.inside(from,filename).toPath(),Rules.inside(to,copy).toPath());
+            sticker.put(key,copy);
+        }
+        sourceItems.remove(index);
+        targetItems.put(sticker);
+        MediaEngine engine=new MediaEngine(this);
+        if(stickerId.equals(sourcePack.optString("coverSticker"))){
+            sourcePack.remove("cover");
+            sourcePack.remove("coverSticker");
+            if(sourceItems.length()>0)engine.prepareCover(sourcePack,sourceItems.getJSONObject(0));
+        }
+        if(!targetPack.has("cover"))engine.prepareCover(targetPack,sticker);
+        sourcePack.put("version",UUID.randomUUID().toString());
+        targetPack.put("version",UUID.randomUUID().toString());
+        JSONObject original=catalog;
+        JSONObject updated=checkpoint();
+        JSONArray all=updated.getJSONArray("packs");
+        for(int i=0;i<all.length();i++){
+            String id=all.getJSONObject(i).getString("id");
+            if(id.equals(sourceId))all.put(i,sourcePack);
+            else if(id.equals(targetId))all.put(i,targetPack);
+        }
+        catalog=updated;
+        try{persist();}catch(Exception failure){catalog=original;throw failure;}
+    }
     synchronized JSONObject readyPack(String id)throws Exception{
         JSONObject p=pack(id);JSONArray all=p.getJSONArray("stickers"),ready=new JSONArray();for(int i=0;i<all.length();i++)if(!all.getJSONObject(i).optBoolean("draft"))ready.put(all.getJSONObject(i));p.put("stickers",ready);
         if(issues(p).length()>0)throw new IOException(UiText.t("Pacote ainda não está pronto para o WhatsApp."));return p;

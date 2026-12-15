@@ -157,10 +157,30 @@ final class MediaEngine {
         return result;
     }
     void cover(String packId,JSONObject sticker)throws Exception{
-        File image=new File(store.directory(packId),sticker.getString("image"));byte[] bytes=Files.readAllBytes(image.toPath());int[] info=NativeMedia.webpInfo(bytes);
-        Bitmap bitmap;if(sticker.optBoolean("draft"))bitmap=decodeImage(image);else{bitmap=Bitmap.createBitmap(info[0],info[1],Bitmap.Config.ARGB_8888);bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(NativeMedia.webpFrame(bytes,0)));}
-        String cover="cover-"+UUID.randomUUID()+".png";Bitmap small=Bitmap.createScaledBitmap(bitmap,96,96,true);try(OutputStream out=new FileOutputStream(new File(store.directory(packId),cover))){small.compress(Bitmap.CompressFormat.PNG,100,out);}small.recycle();bitmap.recycle();
-        JSONObject p=store.pack(packId);p.put("cover",cover).put("coverSticker",sticker.getString("id"));store.save(p);
+        JSONObject pack=store.pack(packId);
+        prepareCover(pack,sticker);
+        store.save(pack);
+    }
+    void prepareCover(JSONObject pack,JSONObject sticker)throws Exception{
+        File directory=store.directory(pack.getString("id"));
+        File image=Rules.inside(directory,sticker.getString("image"));
+        Bitmap bitmap;
+        if(sticker.optBoolean("draft"))bitmap=decodeImage(image);
+        else{
+            byte[] bytes=Files.readAllBytes(image.toPath());
+            int[] info=NativeMedia.webpInfo(bytes);
+            bitmap=Bitmap.createBitmap(info[0],info[1],Bitmap.Config.ARGB_8888);
+            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(NativeMedia.webpFrame(bytes,0)));
+        }
+        String cover="cover-"+UUID.randomUUID()+".png";
+        Bitmap small=Bitmap.createScaledBitmap(bitmap,96,96,true);
+        try(OutputStream out=new FileOutputStream(new File(directory,cover))){
+            if(!small.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException(UiText.t("Não foi possível salvar a capa."));
+        }finally{
+            small.recycle();
+            if(bitmap!=small)bitmap.recycle();
+        }
+        pack.put("cover",cover).put("coverSticker",sticker.getString("id"));
     }
     static final class FrameSource implements AutoCloseable {
         final File file;final String ext;final JSONObject info;MediaMetadataRetriever video;VideoFrames sequential;Movie gif;byte[] webp;Progress progress;

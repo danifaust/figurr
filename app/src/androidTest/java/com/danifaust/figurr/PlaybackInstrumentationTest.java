@@ -60,6 +60,54 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
             assertFalse(activity.isFinishing());
         }finally{if(!activity.isFinishing())js("window.AppBack=window.savedBackHandler;delete window.savedBackHandler;true");}
     }
+    public void testTwoSeparateSelectionsCanUseTheSamePack()throws Exception{
+        launch();
+        android.content.Context context=getInstrumentation().getTargetContext();
+        android.content.ContentResolver resolver=context.getContentResolver();
+        PackStore store=PackStore.get(context);
+        String packName="Import regression "+UUID.randomUUID();
+        int initial=store.snapshot().getJSONArray("packs").length();
+        ArrayList<android.net.Uri> samples=new ArrayList<>();
+        try{
+            js("document.getElementById('nav-import').click();document.getElementById('nav-import').click()");
+            assertEquals(initial,store.snapshot().getJSONArray("packs").length());
+            for(int i=0;i<2;i++){
+                android.content.ContentValues values=new android.content.ContentValues();
+                values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"figurr-test-"+UUID.randomUUID()+".png");
+                values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");
+                android.net.Uri uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+                assertNotNull(uri);
+                samples.add(uri);
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(48,48,android.graphics.Bitmap.Config.ARGB_8888);
+                try(OutputStream stream=resolver.openOutputStream(uri)){
+                    assertNotNull(stream);
+                    bitmap.eraseColor(i==0?android.graphics.Color.BLUE:android.graphics.Color.RED);
+                    assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream));
+                }finally{bitmap.recycle();}
+                Intent shared=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri);
+                getInstrumentation().runOnMainSync(()->((MainActivity)activity).onNewIntent(shared));
+                until("Boolean(!state.busy&&document.getElementById('destination-static'))",15000);
+                assertEquals(initial+i,store.snapshot().getJSONArray("packs").length());
+                if(i==0){
+                    js("document.getElementById('destination-static').value='new';document.getElementById('destination-static').dispatchEvent(new Event('change'));document.getElementById('destination-name-static').value="+JSONObject.quote(packName)+";document.getElementById('destination-name-static').dispatchEvent(new Event('input'));document.getElementById('confirm-import').click()");
+                }else{
+                    assertEquals("true",js("current().name==="+JSONObject.quote(packName)+" && document.getElementById('destination-static').value===current().id&&!document.getElementById('confirm-import').disabled"));
+                    js("document.getElementById('confirm-import').click()");
+                }
+                until("Boolean(!state.busy&&!importReview&&current()?.name==="+JSONObject.quote(packName)+"&&current().stickers.length==="+(i+1)+")",15000);
+            }
+            assertEquals(initial+1,store.snapshot().getJSONArray("packs").length());
+            assertEquals("true",js("Boolean(document.querySelector('.status-action[data-action=pack-import]'))"));
+        }finally{
+            for(android.net.Uri uri:samples)resolver.delete(uri,null,null);
+            JSONArray packs=store.snapshot().getJSONArray("packs");
+            for(int i=0;i<packs.length();i++){
+                JSONObject pack=packs.getJSONObject(i);
+                if(packName.equals(pack.getString("name")))store.remove(pack.getString("id"));
+            }
+            store.prune();
+        }
+    }
     public void testPlaybackAfterMovingStartAndRapidSeeks()throws Exception{
         File input=new File(getInstrumentation().getTargetContext().getCacheDir(),"playback-synthetic.mp4");
         try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(input)){Rules.copy(in,out,2000000);}
