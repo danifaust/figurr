@@ -9,9 +9,10 @@ authority are unchanged.
 
 ## Release preparation
 
-The repository contains the Android application, local media encoders and
-their bundled sources, tests, synthetic examples, documentation, translations,
-and original Figurr brand assets. The Figurr license follows Rapid Gym's
+The repository contains the Android application, local media encoder integration,
+tests, synthetic examples, documentation, translations and original Figurr brand
+assets. Codec source archives are obtained during the first build, as described
+below. The Figurr license follows Rapid Gym's
 noncommercial, free-distribution terms, with an English original and a
 Portuguese translation. Third-party licenses remain intact and are also
 included in the app's license screen.
@@ -70,7 +71,7 @@ bindings and unused Opus neural models. The codec implementations, required
 headers/build metadata, supported CPU optimizations and legal notices remain.
 The retained upstream sources were not edited; optional tools/neural features
 are explicitly disabled in the app's CMake configuration, as in the prior build.
-See the [subset description](app/src/main/cpp/vendor/README.md).
+Dependency handling is now described in the [native build guide](cmake/README.md).
 
 Validation after removal:
 
@@ -88,6 +89,37 @@ Validation after removal:
 No new physical-device installation or WhatsApp send was performed for this
 source cleanup. These removals reduce the current source tree/archive;
 the deleted files remain in earlier Git commits.
+
+## Build-time native dependencies
+
+The remaining 575 upstream source files and the old subset note were removed
+from Git. Both Android and Windows host configurations now use the same CMake
+dependency module. Versions, HTTPS archive URLs and SHA-256 hashes are pinned
+in `DEPENDENCY-SOURCES.json`; downloaded sources stay in the ignored shared
+`.native-deps/` cache. Five original license/author/patent files remain under
+`third-party/`, and full license texts remain in the app.
+
+On 14 December 2026:
+
+- Before migration, all 575 retained upstream files were verified byte-for-byte
+  against the original checksum-verified archives.
+- A first configuration downloaded both official archives with TLS verification
+  enabled and verified their SHA-256 hashes, then built the Android app/test APKs.
+- A second build used a fresh CMake directory, Gradle `clean --offline` and
+  restricted network access. All 80 tasks ran successfully, including both
+  Android ABIs, JUnit and lint, using the shared dependency cache.
+- The Windows host native library also configured and built from that cache.
+- All 53 Node tests, 16 JUnit tests and 40 Android instrumented tests passed,
+  with no skipped tests. The API 30 emulator suite took 25.26 seconds.
+- Lint had zero errors and the existing WebView JavaScript warning.
+- Downloaded archive hashes and the full license texts included in the app
+  were checked again after the builds.
+
+The first build now needs internet; cached builds and the installed app do not
+download dependencies. Gradle's `--offline` flag alone does not prevent a first
+CMake download. See [native build/cache instructions](cmake/README.md).
+No physical-device installation or WhatsApp send was repeated for this build
+configuration change. Existing Git history still contains the former sources.
 
 ## Play publication status
 

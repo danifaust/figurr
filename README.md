@@ -19,9 +19,9 @@ The source code is publicly available under a [noncommercial license](LICENSE).
   inside WhatsApp; sound support depends on its installed version.
 
 Figurr is written in Java and a local HTML/CSS/JavaScript WebView interface.
-WebP and Opus are built from their bundled sources through the Android NDK.
-Only their [native build subset](app/src/main/cpp/vendor/README.md) is bundled;
-upstream demos, distribution tools and unused neural model weights are omitted.
+WebP and Opus are built through the Android NDK from
+[pinned upstream archives](cmake/README.md), verified by SHA-256 and cached
+outside Git. The first build needs internet; subsequent builds reuse the cache.
 The APK has no server, Baileys, device-pairing flow, or internet permission.
 Microphone permission is optional and requested only when recording is started.
 
