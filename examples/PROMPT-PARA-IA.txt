@@ -1,0 +1,71 @@
+Crie um pacote de 6 figurinhas de WhatsApp com o tema: Reações do dia a dia.
+Estilo visual: Ilustração cartoon expressiva, cores alegres, contorno branco e personagem consistente.
+Use reações diferentes e reconhecíveis, com identidade visual consistente. Se houver texto no desenho, use português do Brasil, frases curtas e letras legíveis. Não coloque nomes de arquivo, números de célula ou instruções dentro da arte.
+O fundo deve ter transparência real (canal alfa), sem desenhar um padrão quadriculado. Preserve uma margem segura para não cortar personagens ou frases.
+
+TIPO: somente imagens estáticas PNG, preferencialmente em 512×512 pixels.
+Mantenha cada imagem em 512×512. O app converte PNG para WebP e ajusta a compressão para o limite das figurinhas estáticas.
+ÁUDIO: não gere sons e não inclua o campo sound. Vou gravar minha voz ou escolher um arquivo no app depois.
+
+ENTREGA: um arquivo ZIP real para download, com manifest.json em UTF-8 na raiz e uma pasta assets/ contendo todas as mídias individuais. Não coloque as figurinhas numa folha ou colagem neste modo. Não inclua URLs, caminhos absolutos ou arquivos de credenciais.
+Use a estrutura abaixo. Preserve os nomes e caminhos dos arquivos; substitua apenas as descrições label e os emojis por reações apropriadas (1 a 3 emojis por figurinha). O nome e o autor podem permanecer como estão. A capa é opcional e pode ser omitida: o app cria uma automaticamente.
+
+manifest.json:
+{
+  "format": "figurinhas-audio",
+  "version": 1,
+  "name": "Reações do dia a dia",
+  "author": "Você",
+  "type": "static",
+  "stickers": [
+    {
+      "image": "assets/figurinha01.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 1"
+    },
+    {
+      "image": "assets/figurinha02.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 2"
+    },
+    {
+      "image": "assets/figurinha03.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 3"
+    },
+    {
+      "image": "assets/figurinha04.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 4"
+    },
+    {
+      "image": "assets/figurinha05.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 5"
+    },
+    {
+      "image": "assets/figurinha06.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 6"
+    }
+  ]
+}
+
+ANTES DE ENTREGAR:
+1. Confira que o ZIP contém o manifest.json e exatamente 6 imagens individuais do mesmo tipo.
+2. Todo arquivo referenciado em image ou sound precisa existir dentro do ZIP, no caminho e formato indicados. Não basta renomear uma extensão.
+3. Confirme que o JSON é válido, sem comentários e sem vírgulas extras. Não misture estáticas e animadas neste pacote.
+4. Entregue o ZIP como anexo real. Se não conseguir criar arquivos/compactar, diga isso claramente e ofereça as imagens individuais para download. Eu posso importá-las por Fotos e vídeos. Não finja que anexou o ZIP e não forneça links fictícios.
+5. Resuma o nome do arquivo entregue, a quantidade de figurinhas e se há animação ou áudio.

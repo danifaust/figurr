@@ -1,0 +1,1 @@
+Primera versión pública de Figurr: crea y edita stickers estáticos y animados, añade audio o graba tu voz, importa paquetes y usa la app en portugués, inglés o español.

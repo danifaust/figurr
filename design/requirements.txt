@@ -1,0 +1,3 @@
+# Optional asset authoring tools; not Android/runtime dependencies.
+Pillow==12.3.0
+fonttools==4.65.0

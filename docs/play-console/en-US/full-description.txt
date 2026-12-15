@@ -1,0 +1,25 @@
+Create stickers your way with Figurr. Turn photos, videos and animations into WhatsApp sticker packs, fine-tune each creation and organize your collection.
+
+CREATE AND EDIT
+• Import photos, videos, GIFs and animated WebP files.
+• Choose a video clip and adjust framing with trimming and zoom.
+• Adjust frame rate, quality and detail to meet sticker limits.
+• Use automatic fitting to prepare animations within 500 KB, then check the preview before saving.
+
+ADD YOUR SOUND
+Choose an audio file or record your own voice. Adjust audio trimming, quality and volume. Original video audio follows the selected clip; imported audio and recordings can have their own trim.
+
+BUILD YOUR COLLECTION
+Create packs, choose covers, rename and delete stickers, edit search emojis and change sticker order. Add your packs through WhatsApp's official sticker integration.
+
+IMPORT READY-MADE PACKS
+Open ZIP packs, select individual media files or split a sticker sheet. To work with an AI tool, Figurr helps you build a prompt and import the generated files. Generation happens outside the app in the AI tool you choose.
+
+YOUR FILES, YOUR CONTROL
+Media processing happens on your device. Figurr requires no account, does not access your chats and contains no ads. The microphone is used only when you start recording. Export ZIP packs to keep a backup or share your creations.
+
+Available in Portuguese, English and Spanish. Follow your Android language or choose a language in the app.
+
+Sending happens inside WhatsApp. Animation and sound depend on support in your installed WhatsApp version. Packs need at least three stickers of the same type before they can be added. Export a backup before uninstalling: the library is stored locally in the app.
+
+Figurr is an independent app, not affiliated with or endorsed by Meta or WhatsApp.

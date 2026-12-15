@@ -1,0 +1,15 @@
+EXEMPLOS LOCAIS — Figurinhas com áudio
+
+Para o primeiro teste, importe manifesto-estaticas.zip em Importar > Pacote ZIP. Há três figurinhas com tons sintéticos curtos. Revise o pacote e use Adicionar ao WhatsApp. Confira se o som toca ao tocar na figurinha enviada.
+
+manifesto-animadas.zip: três animações com som, formato próprio.
+contents-oficial.zip: três estáticas com som e estrutura oficial contents.json.
+midias-sem-manifesto.zip: imagens e sons associados por nome-base.
+media/: escolha oi.png, boa.png e valeu.png e seus .opus para testar arquivos avulsos; não selecione todos os arquivos da pasta ao mesmo tempo, pois ela também contém versões WebP/animadas dos desenhos.
+grade-2x2.png: Imagem em grade, 2 linhas, 2 colunas, margem 0, espaço 0. Escolha pelo menos três células.
+
+O pacote de exemplos externo é um arquivo de distribuição: extraia-o primeiro. Importe um dos ZIPs internos no app, não o ZIP que contém todos os exemplos.
+
+São desenhos simples e tons de teste, gerados localmente. Substitua-os pelas suas criações. O arquivo IMPORT-FORMAT.md descreve o manifesto e um prompt reutilizável para IA.
+
+GUIA DE IA: no app, Criar e importar > Montar prompt de IA. Ajuste tema, estilo e quantidade e copie o pedido completo. PROMPT-PARA-IA.txt é um modelo pronto para seis estáticas. manifesto-modelo.json é só um modelo e não contém imagens; importe um dos ZIPs de demonstração para testar sem gerar conteúdo.

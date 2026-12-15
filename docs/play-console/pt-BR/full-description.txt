@@ -1,0 +1,25 @@
+Crie figurinhas do seu jeito com o Figurr. Transforme fotos, vídeos e animações em pacotes para WhatsApp, ajuste cada detalhe e organize sua coleção.
+
+CRIE E EDITE
+• Importe fotos, vídeos, GIFs e WebP animados.
+• Escolha o trecho do vídeo e ajuste o enquadramento com corte e zoom.
+• Ajuste FPS, qualidade e detalhe para atender aos limites das figurinhas.
+• Use o ajuste automático para preparar animações de até 500 KB e confira a prévia antes de salvar.
+
+DÊ SEU TOQUE AO ÁUDIO
+Adicione um arquivo de som ou grave sua própria voz. Ajuste o corte, a qualidade e o volume do áudio. O som do vídeo acompanha o trecho escolhido; arquivos e gravações podem ter corte independente.
+
+MONTE SUA COLEÇÃO
+Crie pacotes, escolha a capa, renomeie e exclua figurinhas, edite os emojis de busca e organize a ordem. Adicione seus pacotes pela integração oficial de figurinhas do WhatsApp.
+
+IMPORTE PACOTES PRONTOS
+Abra arquivos ZIP, selecione mídias individuais ou separe uma imagem em grade. Para usar uma IA, o Figurr ajuda a montar o prompt e importa os arquivos gerados. A geração acontece na ferramenta de IA que você escolher, fora do app.
+
+SEUS ARQUIVOS, SEU CONTROLE
+O processamento de mídia acontece no aparelho. O Figurr não exige conta, não acessa suas conversas e não contém anúncios. O microfone só é usado quando você inicia uma gravação. Exporte seus pacotes em ZIP para guardar uma cópia ou compartilhar.
+
+Disponível em português, inglês e espanhol. O idioma pode seguir o Android ou ser escolhido no app.
+
+O envio acontece dentro do WhatsApp. Animações e áudio dependem do suporte da versão instalada do WhatsApp. Os pacotes precisam de pelo menos três figurinhas do mesmo tipo para serem adicionados. Exporte uma cópia antes de desinstalar: a biblioteca fica no armazenamento local do app.
+
+Figurr é um app independente, sem afiliação ou endosso da Meta ou do WhatsApp.
