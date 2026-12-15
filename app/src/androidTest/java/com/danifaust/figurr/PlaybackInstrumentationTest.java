@@ -24,7 +24,7 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
     private void until(String condition,long milliseconds)throws Exception{
         long end=android.os.SystemClock.elapsedRealtime()+milliseconds;
         while(android.os.SystemClock.elapsedRealtime()<end){if("true".equals(js(condition)))return;Thread.sleep(40);}
-        fail("Playback condition failed: "+condition+"; "+js("JSON.stringify((()=>{const v=document.getElementById('edit-media');return {time:v?.currentTime,seeking:v?.seeking,paused:v?.paused,ready:v?.readyState,error:v?.error?.message};})())"));
+        fail("Playback condition failed: "+condition+"; "+js("JSON.stringify((()=>{const v=document.getElementById('edit-media');return {time:v?.currentTime,seeking:v?.seeking,paused:v?.paused,ready:v?.readyState,error:v?.error?.message,trace:window.playbackTrace};})())"));
     }
     private static byte[] bytes(InputStream in)throws Exception{ByteArrayOutputStream out=new ByteArrayOutputStream();Rules.copy(in,out,2000000);return out.toByteArray();}
     private void launch()throws Exception{
@@ -43,11 +43,12 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
         until("document.getElementById('edit-media').readyState>=2 && !document.getElementById('edit-media').seeking",10000);
     }
     private void moveAndPlay(double start,double duration)throws Exception{
-        // Latch an actual playback event before the controller pauses at the cut.
-        // A host-side poll can miss the entire 0.6-second interval on a busy VM.
-        js("window.playbackObserved=false;window.observePlayback=()=>{const v=document.getElementById('edit-media');if(!v.error&&!v.paused&&!v.seeking&&v.currentTime>"+(start+.12)+"&&v.currentTime<"+(start+duration+.15)+")window.playbackObserved=true;};document.getElementById('edit-media').addEventListener('timeupdate',observePlayback,true);document.getElementById('edit-duration').value="+duration+";document.getElementById('edit-duration').dispatchEvent(new Event('change'));document.getElementById('trim-start-slider').value="+start+";document.getElementById('trim-start-slider').dispatchEvent(new Event('input'));document.getElementById('clip-play').click();");
+        // Require arrival at the selected start, a real playing event and forward
+        // progress inside the cut. On a busy VM the controller may already have
+        // paused at the end before a timeupdate reaches this observer.
+        js("window.playbackObserved=false;window.playbackStarted=false;window.playbackAtStart=false;window.playbackTrace=[];window.playbackEvents=['seeked','playing','timeupdate','pause','error'];window.observePlayback=e=>{const v=document.getElementById('edit-media');if(playbackTrace.length<32)playbackTrace.push({event:e.type,time:v.currentTime,paused:v.paused,seeking:v.seeking});if(!v.seeking&&Math.abs(v.currentTime-"+start+")<.08)window.playbackAtStart=true;if(e.type==='playing')window.playbackStarted=true;if(playbackAtStart&&playbackStarted&&!v.error&&!v.seeking&&v.currentTime>"+(start+.12)+"&&v.currentTime<"+(start+duration+.15)+")window.playbackObserved=true;};playbackEvents.forEach(e=>document.getElementById('edit-media').addEventListener(e,observePlayback,true));document.getElementById('edit-duration').value="+duration+";document.getElementById('edit-duration').dispatchEvent(new Event('change'));document.getElementById('trim-start-slider').value="+start+";document.getElementById('trim-start-slider').dispatchEvent(new Event('input'));document.getElementById('clip-play').click();");
         try{until("window.playbackObserved===true",10000);}
-        finally{js("document.getElementById('edit-media').removeEventListener('timeupdate',observePlayback,true);document.getElementById('edit-media').pause()");}
+        finally{js("playbackEvents.forEach(e=>document.getElementById('edit-media').removeEventListener(e,observePlayback,true));document.getElementById('edit-media').pause()");}
     }
     public void testSystemBackReachesTheWebViewWithoutClosingActivity()throws Exception{
         launch();
