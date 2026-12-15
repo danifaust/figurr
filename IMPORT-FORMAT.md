@@ -37,7 +37,7 @@ Os arquivos podem estar em `reacoes/` ou ao lado do JSON. O exemplo abreviado te
 
 ## Como pedir seu pacote à IA
 
-O caminho mais fácil é **Criar e importar → Montar prompt de IA**, dentro do app. O mesmo guia está em **Sobre → Guia e prompt para IA**.
+O caminho mais fácil é **Adicionar → Montar prompt de IA**, dentro do app. O mesmo guia está em **Sobre → Guia e prompt para IA**.
 
 1. Escolha um tema concreto: por exemplo, “Meu gato reagindo a situações do dia a dia”.
 2. Descreva o estilo e as características que precisam continuar iguais em todas as figurinhas. Para usar uma referência, anexe essa imagem diretamente à ferramenta de IA e explique o que deve ser mantido.

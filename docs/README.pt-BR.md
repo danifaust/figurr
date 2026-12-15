@@ -56,7 +56,7 @@ Abra o pacote e toque na **lixeira ao lado de Editar/Ajustar**. Também há **Ex
 
 ## Pedir pacotes a uma IA
 
-Abra **Criar e importar → Montar prompt de IA**. Informe tema, estilo, quantidade (3–30), tipo e entrega (ZIP ou grade). O app monta um prompt completo, incluindo o manifesto e os nomes das mídias, e oferece **Copiar prompt**. Cole em uma ferramenta que consiga gerar imagens e anexos reais. Depois baixe o resultado e importe. O guia explica como lidar com arquivos faltando, uma folha em vez de imagens separadas e limitações para gerar animação ou áudio. O app não chama nenhuma IA nem pede API key. Veja [IMPORT-FORMAT.md](../IMPORT-FORMAT.md) para o passo a passo detalhado e exemplos.
+Abra **Adicionar → Montar prompt de IA**. Informe tema, estilo, quantidade (3–30), tipo e entrega (ZIP ou grade). O app monta um prompt completo, incluindo o manifesto e os nomes das mídias, e oferece **Copiar prompt**. Cole em uma ferramenta que consiga gerar imagens e anexos reais. Depois baixe o resultado e importe. O guia explica como lidar com arquivos faltando, uma folha em vez de imagens separadas e limitações para gerar animação ou áudio. O app não chama nenhuma IA nem pede API key. Veja [IMPORT-FORMAT.md](../IMPORT-FORMAT.md) para o passo a passo detalhado e exemplos.
 
 ## Cortar e enquadrar no player
 

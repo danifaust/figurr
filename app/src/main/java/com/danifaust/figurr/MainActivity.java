@@ -41,10 +41,25 @@ public final class MainActivity extends Activity {
     private boolean ready=false;
     private volatile String progress="",operation="";private boolean imageRendered=false,audioEncoded=false;
     private String pickMode="",targetPack="",targetSticker="",exportId="";
+    private boolean pickerOpen;
     private final Map<String,PackImporter.Source> pending=new ConcurrentHashMap<>();
+    private ImportBatch importBatch;
+
+    private static final class ImportBatch {
+        final String id=UUID.randomUUID().toString();
+        final PackImporter.Selection selection;
+        final List<String> thumbnails=new ArrayList<>();
+        ImportBatch(PackImporter.Selection selection){this.selection=selection;}
+    }
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiText.configure(this);
+        if(state!=null){
+            pickMode=state.getString("pickMode","");
+            targetPack=state.getString("targetPack","");
+            targetSticker=state.getString("targetSticker","");
+            pickerOpen=state.getBoolean("pickerOpen");
+        }
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
         try{store=PackStore.get(this);}catch(Exception e){new AlertDialog.Builder(this).setMessage(UiText.t("Não foi possível abrir a biblioteca local.")).setPositiveButton(UiText.t("Fechar"),(d,w)->finish()).show();return;}
         try{fitCache=new FitCache(getCacheDir());}catch(IOException failure){message(failure.getMessage());finish();return;}
@@ -100,7 +115,11 @@ public final class MainActivity extends Activity {
             store.sticker(data.getString("packId"),data.getString("stickerId"));file.delete();emit("restoreEditor",data);
         }catch(Exception invalid){file.delete();}
     }
-    private void sendState(String selected){try{JSONObject data=store.snapshot();JSONArray packs=data.getJSONArray("packs");for(int p=0;p<packs.length();p++){JSONArray items=packs.getJSONObject(p).getJSONArray("stickers");for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);item.put("sizeSamples",sizeHistory.get(item.optString("source"))).put("sizeProbes",sizeHistory.probes(item.optString("source")));}}data.put("busy",busy).put("operation",operation).put("converting",converting).put("progress",progress);if(selected!=null)data.put("selected",selected);emit("state",data);}catch(Exception e){message(UiText.t("Não foi possível atualizar a biblioteca."));}}
+    private void sendState(String selected){try{JSONObject data=store.snapshot();JSONArray packs=data.getJSONArray("packs");for(int p=0;p<packs.length();p++){JSONArray items=packs.getJSONObject(p).getJSONArray("stickers");for(int i=0;i<items.length();i++){JSONObject item=items.getJSONObject(i);item.put("sizeSamples",sizeHistory.get(item.optString("source"))).put("sizeProbes",sizeHistory.probes(item.optString("source")));}}data.put("busy",busy).put("operation",operation).put("converting",converting).put("progress",progress);if(selected!=null)data.put("selected",selected);data.put("recentImport",recentImport());emit("state",data);}catch(Exception e){message(UiText.t("Não foi possível atualizar a biblioteca."));}}
+    private JSONObject recentImport()throws JSONException{
+        SharedPreferences prefs=getSharedPreferences("import-destinations",MODE_PRIVATE);
+        return new JSONObject().put("static",prefs.getString("static","")).put("animated",prefs.getString("animated",""));
+    }
     private interface Job {String run()throws Exception;}
     private void job(Job work){
         if(busy){message(UiText.t("Aguarde a operação atual."));return;}busy=true;analysisCancelled=true;web.setKeepScreenOn(true);cancelRequested=false;openAfterJob=null;progress=UiText.t("Preparando…");sendState(null);
@@ -127,6 +146,7 @@ public final class MainActivity extends Activity {
         if(type.equals("cancelConversion")){if(busy&&converting){cancelRequested=true;progress=UiText.t("Cancelando a conversão…");sendState(null);}return;}
         if(type.equals("cancelRecording")){cancelRecording(a.optString("token"));return;}
         if(type.equals("discardPending")){dropPending(a.optString("source"));return;}
+        if(type.equals("discardImport")){worker.execute(()->discardImport(a.optString("id")));return;}
         if(type.equals("stopRecording")){if(a.optString("token").equals(voiceToken)&&voice!=null)voice.stop();return;}
         if(type.equals("adoptRecording")){if(a.optString("token").equals(voiceToken)){voiceToken="";voiceDraft="";}return;}
         if(type.equals("startRecording")){if(busy)throw new IOException(UiText.t("Aguarde a conversão terminar."));store.sticker(a.getString("packId"),a.getString("stickerId"));requestRecording(a.getString("token"));return;}
@@ -140,8 +160,9 @@ public final class MainActivity extends Activity {
             case "create":job(()->store.create(a.optString("name",UiText.t("Meu pacote")),a.optBoolean("animated")).getString("id"));break;
             case "rename":job(()->{JSONObject p=store.pack(a.getString("id"));p.put("name",a.getString("name")).put("author",a.optString("author",UiText.t("Você")));store.save(p);return p.getString("id");});break;
             case "removePack":job(()->{store.remove(a.getString("id"));return "";});break;
-            case "import":pickMode=a.getString("mode");targetPack=a.optString("packId","");targetSticker=a.optString("stickerId","");pick();break;
-            case "grid":job(()->{PackImporter.Source s=pending.get(a.getString("source"));if(s==null)throw new IOException(UiText.t("Escolha a imagem da grade novamente."));String id=new PackImporter(store,this::progress).grid(s,a.optString("packId",""),a);message(UiText.t("Grade importada. Revise o pacote antes de adicionar ao WhatsApp."));return id;});break;
+            case "import":if(!pickerOpen){pickMode=a.getString("mode");targetPack=a.optString("packId","");targetSticker=a.optString("stickerId","");pick();}break;
+            case "confirmImport":job(()->confirmImport(a));break;
+            case "grid":job(()->{String source=a.getString("source");PackImporter.Source s=pending.get(source);if(s==null)throw new IOException(UiText.t("Escolha a imagem da grade novamente."));String id=new PackImporter(store,this::progress).grid(s,a.optString("packId",""),a);dropPending(source);getSharedPreferences("import-destinations",MODE_PRIVATE).edit().putString("static",id).apply();emit("gridImported",new JSONObject().put("source",source));message(UiText.t("Grade importada. Revise o pacote antes de adicionar ao WhatsApp."));return id;});break;
             case "edit":converting=false;operation="metadata";imageRendered=audioEncoded=false;convertingPack=a.getString("packId");convertingSticker=a.getString("stickerId");job(()->{
                 String id=a.getString("packId");JSONObject previous=store.sticker(id,a.getString("stickerId")),item=new JSONObject(previous.toString());
                 if(a.has("pendingSound")){PackImporter.Source sound=pending.get(a.getString("pendingSound"));if(sound==null)throw new IOException(UiText.t("Escolha o som novamente."));item.put("soundSource",store.keepSource(sound.file,sound.name)).put("soundName",sound.name);}
@@ -155,6 +176,12 @@ public final class MainActivity extends Activity {
             });break;
             case "renameSticker":job(()->{String id=a.getString("packId"),stickerId=a.getString("stickerId");String label=store.renameSticker(id,stickerId,a.getString("label"));emit("stickerRenamed",new JSONObject().put("packId",id).put("stickerId",stickerId).put("label",label));return id;});break;
             case "removeSticker":job(()->{String id=a.getString("packId");if(store.removeSticker(id,a.getString("stickerId")))new MediaEngine(store).cover(id,store.pack(id).getJSONArray("stickers").getJSONObject(0));message(UiText.t("Figurinha excluída do pacote."));return id;});break;
+            case "transferSticker":job(()->{
+                String target=a.getString("targetPackId");
+                store.transferSticker(a.getString("packId"),a.getString("stickerId"),target);
+                message(UiText.t("Figurinha movida para ")+store.pack(target).getString("name")+".");
+                return target;
+            });break;
             case "move":job(()->{JSONObject p=store.pack(a.getString("packId"));JSONArray s=p.getJSONArray("stickers");int from=a.getInt("index"),to=from+a.getInt("delta");if(from>=0&&to>=0&&from<s.length()&&to<s.length()){JSONObject first=s.getJSONObject(from);s.put(from,s.getJSONObject(to));s.put(to,first);store.save(p);}return p.getString("id");});break;
             case "cover":job(()->{String id=a.getString("packId");new MediaEngine(store).cover(id,store.sticker(id,a.getString("stickerId")));return id;});break;
             case "export":exportId=a.getString("id");JSONObject p=store.pack(exportId);if(p.getJSONArray("stickers").length()<1)throw new IOException(UiText.t("Adicione uma figurinha antes de exportar."));for(int i=0;i<p.getJSONArray("stickers").length();i++)if(p.getJSONArray("stickers").getJSONObject(i).optBoolean("draft"))throw new IOException(UiText.t("Converta os vídeos carregados antes de exportar o pacote."));Intent export=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE,p.getString("name")+".stickerpack.zip");startActivityForResult(export,EXPORT);break;
@@ -231,7 +258,15 @@ public final class MainActivity extends Activity {
         else if(pickMode.equals("grid")||pickMode.equals("coverImage"))intent.setType("image/*");
         else if(pickMode.equals("sound"))intent.setType("audio/*");
         else intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream","application/x-zip-compressed"});
-        startActivityForResult(intent,PICK);
+        pickerOpen=true;
+        try{startActivityForResult(intent,PICK);}catch(RuntimeException failure){pickerOpen=false;throw failure;}
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        state.putString("pickMode",pickMode);
+        state.putString("targetPack",targetPack);
+        state.putString("targetSticker",targetSticker);
+        state.putBoolean("pickerOpen",pickerOpen);
     }
     private PackImporter.Source copyUri(Uri uri)throws Exception{
         String name="arquivo";try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}
@@ -239,32 +274,107 @@ public final class MainActivity extends Activity {
         String ext=Rules.extension(name);if(!ext.matches("[a-z0-9]{1,8}"))ext="bin";
         File file=new File(getCacheDir(),UUID.randomUUID()+"."+ext);
         try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(file)){if(in==null)throw new IOException(UiText.t("Não foi possível abrir o arquivo."));Rules.copy(in,out,Rules.video(name)?200L*1024*1024:Rules.ZIP_LIMIT);}
+        catch(Exception failure){file.delete();throw failure;}
         return new PackImporter.Source(file,name);
     }
     private ArrayList<Uri> selected(Intent intent){ArrayList<Uri> uris=new ArrayList<>();if(intent.getClipData()!=null){for(int i=0;i<intent.getClipData().getItemCount();i++)uris.add(intent.getClipData().getItemAt(i).getUri());}else if(intent.getData()!=null)uris.add(intent.getData());return uris;}
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null){if(request==ADD&&data!=null){String e=data.getStringExtra("validation_error");if(e!=null)message(UiText.t("O WhatsApp recusou o pacote: ")+e);}return;}
+        super.onActivityResult(request,result,data);if(request==PICK)pickerOpen=false;
+        if(result!=RESULT_OK||data==null){if(request==ADD&&data!=null){String e=data.getStringExtra("validation_error");if(e!=null)message(UiText.t("O WhatsApp recusou o pacote: ")+e);}return;}
         if(request==PICK){String mode=pickMode,pack=targetPack,sticker=targetSticker;ArrayList<Uri> uris=selected(data);job(()->importUris(uris,mode,pack,sticker));}
         if(request==EXPORT){Uri uri=data.getData();String id=exportId;job(()->{OutputStream out=getContentResolver().openOutputStream(uri,"w");if(out==null)throw new IOException(UiText.t("Não foi possível salvar o ZIP."));new PackImporter(store,this::progress).exportPack(id,out);message(UiText.t("Pacote exportado. Você pode compartilhá-lo pelo gerenciador de arquivos."));return id;});}
         if(request==ADD)message(UiText.t("Solicitação aceita pelo WhatsApp. Confira o pacote na aba de figurinhas."));
     }
     private String importUris(List<Uri> uris,String mode,String pack,String sticker)throws Exception{
         if(uris.isEmpty())return pack;if(uris.size()>60)throw new IOException(UiText.t("Selecione até 30 imagens/vídeos e seus sons."));
-        ArrayList<PackImporter.Source> sources=new ArrayList<>();for(Uri uri:uris)sources.add(copyUri(uri));PackImporter importer=new PackImporter(store,this::progress);
+        ArrayList<PackImporter.Source> sources=new ArrayList<>();
+        boolean retained=false;
+        try{
+        for(Uri uri:uris)sources.add(copyUri(uri));PackImporter importer=new PackImporter(store,this::progress);
         if(mode.equals("grid")){
             PackImporter.Source source=sources.get(0);JSONObject info=new MediaEngine(store).inspect(source.file,source.name);if(!info.getString("kind").equals("image"))throw new IOException(UiText.t("Use uma imagem estática para a grade."));
-            String key=UUID.randomUUID().toString();pending.put(key,source);emit("gridReady",new JSONObject().put("source",key).put("name",source.name).put("width",info.getInt("width")).put("height",info.getInt("height")).put("packId",pack).put("url","https://"+HOST+"/pending/"+key));return pack;
+            String key=UUID.randomUUID().toString();pending.put(key,source);retained=true;emit("gridReady",new JSONObject().put("source",key).put("name",source.name).put("width",info.getInt("width")).put("height",info.getInt("height")).put("packId",pack).put("url","https://"+HOST+"/pending/"+key));return null;
         }
         if(mode.equals("sound")){
-            PackImporter.Source source=sources.get(0);JSONObject info=new MediaEngine(store).inspect(source.file,source.name);if(!info.getString("kind").equals("audio")&&!info.optBoolean("hasAudio"))throw new IOException(UiText.t("Este arquivo não contém áudio."));String key=UUID.randomUUID().toString();pending.put(key,source);emit("soundReady",new JSONObject().put("source",key).put("name",source.name).put("durationMs",info.getLong("durationMs")).put("stickerId",sticker));return pack;
+            PackImporter.Source source=sources.get(0);JSONObject info=new MediaEngine(store).inspect(source.file,source.name);if(!info.getString("kind").equals("audio")&&!info.optBoolean("hasAudio"))throw new IOException(UiText.t("Este arquivo não contém áudio."));String key=UUID.randomUUID().toString();pending.put(key,source);retained=true;emit("soundReady",new JSONObject().put("source",key).put("name",source.name).put("durationMs",info.getLong("durationMs")).put("stickerId",sticker));return pack;
         }
         if(mode.equals("coverImage")){importer.setCover(pack,sources.get(0).file);return pack;}
-        if(mode.equals("zip")||Rules.extension(sources.get(0).name).equals("zip")){
+        if(mode.equals("zip")||sources.size()==1&&Rules.extension(sources.get(0).name).equals("zip")){
             File staging=new File(getCacheDir(),"zip-"+UUID.randomUUID());staging.mkdirs();try{List<String> ids=importer.archive(sources.get(0).file,staging);message(UiText.t("Pacote importado. Revise as figurinhas e os sons."));return ids.isEmpty()?null:ids.get(0);}finally{removeTree(staging);}
         }
-        List<String> ids=importer.loose(sources,pack,UiText.t("Minha importação"));
-        if(sources.size()==1&&!ids.isEmpty()){JSONArray items=store.pack(ids.get(0)).getJSONArray("stickers");JSONObject last=items.getJSONObject(items.length()-1);if(last.optBoolean("draft"))openAfterJob=new JSONObject().put("packId",ids.get(0)).put("stickerId",last.getString("id"));}
-        message(UiText.t("Arquivos carregados. Vídeos ficam disponíveis para ajustar antes de converter."));return ids.isEmpty()?null:ids.get(0);
+        prepareImport(importer.inspectSelection(sources),pack);
+        retained=true;
+        return null;
+        }finally{if(!retained)for(PackImporter.Source source:sources)source.file.delete();}
+    }
+    private void prepareImport(PackImporter.Selection selection,String preferredPack)throws Exception{
+        if(importBatch!=null)discardImport(importBatch.id);
+        ImportBatch batch=new ImportBatch(selection);
+        importBatch=batch;
+        JSONArray media=new JSONArray();
+        for(Map.Entry<PackImporter.Source,JSONObject> entry:selection.media.entrySet()){
+            PackImporter.Source source=entry.getKey();
+            String kind=entry.getValue().getString("kind");
+            JSONObject tile=new JSONObject().put("name",source.name).put("kind",kind);
+            if(media.length()<6){
+                String thumbnail=prepareImportThumbnail(source,kind);
+                if(thumbnail!=null){
+                    batch.thumbnails.add(thumbnail);
+                    tile.put("thumbnail","/pending/"+thumbnail);
+                }
+            }
+            media.put(tile);
+        }
+        emit("importReady",new JSONObject().put("id",batch.id).put("media",media)
+                .put("preferredPack",preferredPack).put("sounds",selection.sounds.size()));
+    }
+    private String prepareImportThumbnail(PackImporter.Source source,String kind){
+        String key=UUID.randomUUID().toString();
+        File thumbnail=new File(getCacheDir(),"import-"+key+".png");
+        android.graphics.Bitmap bitmap=null;
+        try{
+            if(kind.equals("video")){
+                try(android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever()){
+                    retriever.setDataSource(source.file.getPath());
+                    bitmap=retriever.getScaledFrameAtTime(0,android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,96,96);
+                }
+            }else{
+                bitmap=android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(source.file),
+                        (decoder,info,from)->decoder.setTargetSampleSize(Math.max(1,(int)Math.ceil(Math.max(info.getSize().getWidth(),info.getSize().getHeight())/96.0))));
+            }
+            if(bitmap==null)return null;
+            try(OutputStream out=new FileOutputStream(thumbnail)){
+                if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new IOException();
+            }
+            pending.put(key,new PackImporter.Source(thumbnail,"thumbnail.png"));
+            return key;
+        }catch(Exception unavailable){thumbnail.delete();return null;}
+        finally{if(bitmap!=null)bitmap.recycle();}
+    }
+    private void discardImport(String id){
+        if(importBatch==null||!id.equals(importBatch.id))return;
+        for(PackImporter.Source source:importBatch.selection.files)source.file.delete();
+        for(String thumbnail:importBatch.thumbnails)dropPending(thumbnail);
+        importBatch=null;
+    }
+    private String confirmImport(JSONObject request)throws Exception{
+        String id=request.getString("id");
+        if(importBatch==null||!id.equals(importBatch.id))throw new IOException(UiText.t("Selecione os arquivos novamente."));
+        PackImporter.Selection selection=importBatch.selection;
+        Map<Boolean,String> destinations=new PackImporter(store,this::progress).addSelection(selection,request.getJSONObject("destinations"));
+        SharedPreferences.Editor recent=getSharedPreferences("import-destinations",MODE_PRIVATE).edit();
+        for(Map.Entry<Boolean,String> destination:destinations.entrySet())
+            recent.putString(destination.getKey()?"animated":"static",destination.getValue());
+        recent.apply();
+        String target=destinations.size()==1?destinations.values().iterator().next():"";
+        if(selection.media.size()==1&&!target.isEmpty()){
+            JSONArray items=store.pack(target).getJSONArray("stickers");
+            JSONObject last=items.getJSONObject(items.length()-1);
+            if(last.optBoolean("draft"))openAfterJob=new JSONObject().put("packId",target).put("stickerId",last.getString("id"));
+        }
+        discardImport(id);
+        emit("importCompleted",new JSONObject().put("id",id).put("count",selection.media.size()).put("packCount",destinations.size()));
+        return target;
     }
     private void addToWhatsApp(String id,String target)throws Exception{
         if(!target.equals("com.whatsapp")&&!target.equals("com.whatsapp.w4b"))throw new IOException(UiText.t("Destino inválido."));JSONObject p=store.pack(id);JSONArray errors=store.issues(p);if(errors.length()>0)throw new IOException(errors.getString(0));
@@ -281,11 +391,11 @@ public final class MainActivity extends Activity {
     @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);if(ready)handleIncoming(intent);else setIntent(intent);}
     private void navigateBack(){if(web!=null){web.evaluateJavascript("window.AppBack()",null);}else finish();}
     @Override public void onBackPressed(){navigateBack();}
-    @Override protected void onDestroy(){cancelRequested=true;analysisCancelled=true;if(voice!=null)voice.cancel();ready=false;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Android");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){cancelRequested=true;analysisCancelled=true;if(voice!=null)voice.cancel();ready=false;worker.execute(()->{if(importBatch!=null)discardImport(importBatch.id);for(String key:pending.keySet())dropPending(key);});worker.shutdown();if(web!=null){web.removeJavascriptInterface("Android");web.destroy();web=null;}super.onDestroy();}
     private WebResourceResponse resource(WebResourceRequest request){
         try{
             Uri uri=request.getUrl();if(!HOST.equals(uri.getHost()))return blocked();List<String> path=uri.getPathSegments();
-            if(path.isEmpty()||path.size()==1){String name=path.isEmpty()?"index.html":path.get(0);if(name.equals("locale.js")){String script="window.FigurrLocale="+JSONObject.quote(UiText.language())+";window.FigurrLanguageChoice="+JSONObject.quote(UiText.choice())+";";return new WebResourceResponse("text/javascript","UTF-8",new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));}if(!Arrays.asList("index.html","app.js","ai-prompt.js","editor-math.js","size-estimate.js","idle-analysis.js","clip-playback.js","sticker-playback.js","editor-ui.js","style.css","i18n.js","i18n-data.js","tokens.css","figurr-icon.svg","manrope-variable.ttf","licenses.txt").contains(name))return blocked();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":name.endsWith(".ttf")?"font/ttf":name.endsWith(".txt")?"text/plain":"text/html","UTF-8",getAssets().open(name));}
+            if(path.isEmpty()||path.size()==1){String name=path.isEmpty()?"index.html":path.get(0);if(name.equals("locale.js")){String script="window.FigurrLocale="+JSONObject.quote(UiText.language())+";window.FigurrLanguageChoice="+JSONObject.quote(UiText.choice())+";";return new WebResourceResponse("text/javascript","UTF-8",new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));}if(!Arrays.asList("index.html","app.js","ai-prompt.js","editor-math.js","size-estimate.js","idle-analysis.js","clip-playback.js","sticker-playback.js","editor-ui.js","import-ui.js","style.css","i18n.js","i18n-data.js","tokens.css","figurr-icon.svg","manrope-variable.ttf","licenses.txt").contains(name))return blocked();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":name.endsWith(".ttf")?"font/ttf":name.endsWith(".txt")?"text/plain":"text/html","UTF-8",getAssets().open(name));}
             File file;String name;
             if(path.size()==3&&path.get(0).equals("asset")){file=store.asset(path.get(1),path.get(2));name=path.get(2);}
             else if(path.size()==2&&path.get(0).equals("fit")){file=fitCache.file(path.get(1));name="preview.webp";}

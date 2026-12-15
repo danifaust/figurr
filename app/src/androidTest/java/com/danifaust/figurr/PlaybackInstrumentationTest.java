@@ -60,6 +60,54 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
             assertFalse(activity.isFinishing());
         }finally{if(!activity.isFinishing())js("window.AppBack=window.savedBackHandler;delete window.savedBackHandler;true");}
     }
+    public void testTwoSeparateSelectionsCanUseTheSamePack()throws Exception{
+        launch();
+        android.content.Context context=getInstrumentation().getTargetContext();
+        android.content.ContentResolver resolver=context.getContentResolver();
+        PackStore store=PackStore.get(context);
+        String packName="Import regression "+UUID.randomUUID();
+        int initial=store.snapshot().getJSONArray("packs").length();
+        ArrayList<android.net.Uri> samples=new ArrayList<>();
+        try{
+            js("document.getElementById('nav-import').click();document.getElementById('nav-import').click()");
+            assertEquals(initial,store.snapshot().getJSONArray("packs").length());
+            for(int i=0;i<2;i++){
+                android.content.ContentValues values=new android.content.ContentValues();
+                values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"figurr-test-"+UUID.randomUUID()+".png");
+                values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png");
+                android.net.Uri uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+                assertNotNull(uri);
+                samples.add(uri);
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(48,48,android.graphics.Bitmap.Config.ARGB_8888);
+                try(OutputStream stream=resolver.openOutputStream(uri)){
+                    assertNotNull(stream);
+                    bitmap.eraseColor(i==0?android.graphics.Color.BLUE:android.graphics.Color.RED);
+                    assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream));
+                }finally{bitmap.recycle();}
+                Intent shared=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri);
+                getInstrumentation().runOnMainSync(()->((MainActivity)activity).onNewIntent(shared));
+                until("Boolean(!state.busy&&document.getElementById('destination-static'))",15000);
+                assertEquals(initial+i,store.snapshot().getJSONArray("packs").length());
+                if(i==0){
+                    js("document.getElementById('destination-static').value='new';document.getElementById('destination-static').dispatchEvent(new Event('change'));document.getElementById('destination-name-static').value="+JSONObject.quote(packName)+";document.getElementById('destination-name-static').dispatchEvent(new Event('input'));document.getElementById('confirm-import').click()");
+                }else{
+                    assertEquals("true",js("current().name==="+JSONObject.quote(packName)+" && document.getElementById('destination-static').value===current().id&&!document.getElementById('confirm-import').disabled"));
+                    js("document.getElementById('confirm-import').click()");
+                }
+                until("Boolean(!state.busy&&!importReview&&current()?.name==="+JSONObject.quote(packName)+"&&current().stickers.length==="+(i+1)+")",15000);
+            }
+            assertEquals(initial+1,store.snapshot().getJSONArray("packs").length());
+            assertEquals("true",js("Boolean(document.querySelector('.status-action[data-action=pack-import]'))"));
+        }finally{
+            for(android.net.Uri uri:samples)resolver.delete(uri,null,null);
+            JSONArray packs=store.snapshot().getJSONArray("packs");
+            for(int i=0;i<packs.length();i++){
+                JSONObject pack=packs.getJSONObject(i);
+                if(packName.equals(pack.getString("name")))store.remove(pack.getString("id"));
+            }
+            store.prune();
+        }
+    }
     public void testPlaybackAfterMovingStartAndRapidSeeks()throws Exception{
         File input=new File(getInstrumentation().getTargetContext().getCacheDir(),"playback-synthetic.mp4");
         try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(input)){Rules.copy(in,out,2000000);}
@@ -101,18 +149,22 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
     }
     public void testSavedPreviewOpensPausedAndUsesAudioClock()throws Exception{
         File image=new File(getInstrumentation().getTargetContext().getCacheDir(),"preview-colors.webp"),sound=new File(getInstrumentation().getTargetContext().getCacheDir(),"preview-tone.opus");PackStore store=PackStore.get(getInstrumentation().getTargetContext());File keptImage=null,keptSound=null;
-        try{android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(512,512,android.graphics.Bitmap.Config.ARGB_8888);long handle=NativeMedia.begin(80);try{int[] colors={android.graphics.Color.RED,android.graphics.Color.BLUE,android.graphics.Color.GREEN};for(int i=0;i<3;i++){bitmap.eraseColor(colors[i]);NativeMedia.frame(handle,bitmap,i*400);}long completed=handle;handle=0;Files.write(image.toPath(),NativeMedia.finish(completed,1200));}finally{bitmap.recycle();if(handle!=0)NativeMedia.abandon(handle);}
-            short[] tone=new short[57600];for(int i=0;i<tone.length;i++)tone[i]=(short)(Math.sin(2*Math.PI*440*i/48000)*1000);NativeMedia.opus(tone,24,sound.getPath());String imageKey=store.keepSource(image,"preview.webp"),soundKey=store.keepSource(sound,"preview.opus");keptImage=store.source(imageKey);keptSound=store.source(soundKey);
+        try{android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(512,512,android.graphics.Bitmap.Config.ARGB_8888);long handle=NativeMedia.begin(80);try{int[] colors={android.graphics.Color.RED,android.graphics.Color.BLUE,android.graphics.Color.GREEN};for(int i=0;i<3;i++){bitmap.eraseColor(colors[i]);NativeMedia.frame(handle,bitmap,i*1000);}long completed=handle;handle=0;Files.write(image.toPath(),NativeMedia.finish(completed,3000));}finally{bitmap.recycle();if(handle!=0)NativeMedia.abandon(handle);}
+            short[] tone=new short[144000];for(int i=0;i<tone.length;i++)tone[i]=(short)(Math.sin(2*Math.PI*440*i/48000)*1000);NativeMedia.opus(tone,24,sound.getPath());String imageKey=store.keepSource(image,"preview.webp"),soundKey=store.keepSource(sound,"preview.opus");keptImage=store.source(imageKey);keptSound=store.source(soundKey);
             launch();getInstrumentation().runOnMainSync(()->web.getSettings().setMediaPlaybackRequiresUserGesture(false));
-            js("closeModal();modal('<canvas id=preview-canvas></canvas><audio id=preview-audio preload=metadata src=/source/"+soundKey+"></audio><button id=preview-play data-action=play-sticker-preview></button><output id=preview-status></output>');document.getElementById('preview-audio').volume=0;bindStickerPreview('/source/"+imageKey+"',1.2)");
+            js("closeModal();modal('<canvas id=preview-canvas></canvas><audio id=preview-audio preload=metadata src=/source/"+soundKey+"></audio><button id=preview-play data-action=play-sticker-preview></button><output id=preview-status></output>');document.getElementById('preview-audio').volume=0;bindStickerPreview('/source/"+imageKey+"',3)");
             until("document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[0]>180",10000);
             Thread.sleep(250);assertEquals("true",js("document.getElementById('preview-audio').paused&&document.getElementById('preview-audio').currentTime===0&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[0]>180"));
             boolean decoderAvailable="true".equals(js("typeof ImageDecoder==='function'"));android.os.Bundle previewResult=new android.os.Bundle();previewResult.putString("preview_mode",decoderAvailable?"ImageDecoder/audio clock":"safe first-frame fallback");getInstrumentation().sendStatus(0,previewResult);
             if(decoderAvailable){
-                until("!document.getElementById('preview-play').disabled",3000);js("document.getElementById('preview-play').click()");
-                until("document.getElementById('preview-audio').currentTime>.5&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[2]>180",5000);
-                until("document.getElementById('preview-audio').paused&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[1]>100",5000);
-                js("document.getElementById('preview-play').click()");until("document.getElementById('preview-audio').currentTime<.35&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[0]>180",3000);
+                until("!document.getElementById('preview-play').disabled",3000);
+                // Sample the rendered frame when it is drawn, so host polling cannot
+                // miss it. Half speed distinguishes audio time from wall-clock time.
+                js("(()=>{const audio=document.getElementById('preview-audio'),context=document.getElementById('preview-canvas').getContext('2d'),draw=context.drawImage;audio.playbackRate=.5;window.blueDrawTimes=[];context.drawImage=function(...args){draw.apply(this,args);if(this.getImageData(256,256,1,1).data[2]>180)blueDrawTimes.push(audio.currentTime);};document.getElementById('preview-play').click();})()");
+                until("blueDrawTimes.length>0",10000);
+                assertEquals("Blue frame follows the slowed audio clock","true",js("blueDrawTimes[0]>=.95&&blueDrawTimes[0]<=2.15"));
+                until("document.getElementById('preview-audio').paused&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[1]>100",10000);
+                js("document.getElementById('preview-play').click()");until("document.getElementById('preview-audio').currentTime<.65&&document.getElementById('preview-canvas').getContext('2d').getImageData(256,256,1,1).data[0]>180",5000);
             }else{until("document.getElementById('preview-status').textContent.includes('WebView')",3000);assertEquals("true",js("document.getElementById('preview-play').disabled"));}
             js("closeModal()");assertEquals("true",js("stickerPreview===null"));
         }finally{image.delete();sound.delete();if(keptImage!=null)keptImage.delete();if(keptSound!=null)keptSound.delete();}

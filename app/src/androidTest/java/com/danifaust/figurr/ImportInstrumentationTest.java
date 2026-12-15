@@ -33,6 +33,50 @@ public class ImportInstrumentationTest extends InstrumentationTestCase {
     private Map<String,byte[]> pictures()throws Exception{Map<String,byte[]> map=new LinkedHashMap<>();for(int i=0;i<3;i++)map.put("assets/s"+i+".png",Files.readAllBytes(image("s"+i+".png",new int[]{Color.RED,Color.GREEN,Color.BLUE}[i]).toPath()));return map;}
     private File sound()throws Exception{short[] pcm=new short[48000];for(int i=0;i<pcm.length;i++)pcm[i]=(short)(Math.sin(2*Math.PI*440*i/48000)*12000);File f=new File(sandbox,"tone.opus");NativeMedia.opus(pcm,24,f.getPath());return f;}
     private File video()throws Exception{File f=new File(sandbox,"synthetic.mp4");try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(f)){Rules.copy(in,out,20*1024*1024);}return f;}
+    public void testMixedSelectionRequiresDestinationsBeforeSaving()throws Exception{
+        String existing=store.create("Fotos",false).getString("id");
+        PackImporter.Selection selection=importer.inspectSelection(List.of(
+                new PackImporter.Source(image("photo.png",Color.RED),"photo.png"),
+                new PackImporter.Source(video(),"clip.mp4")));
+        assertEquals(1,selection.count(false));
+        assertEquals(1,selection.count(true));
+        String checkpoint=store.checkpoint().toString();
+        JSONObject wrong=new JSONObject().put("static",new JSONObject().put("packId",existing))
+                .put("animated",new JSONObject().put("packId",existing));
+        try{importer.addSelection(selection,wrong);fail("Incompatible destination accepted");}catch(IOException expected){}
+        assertEquals(checkpoint,store.checkpoint().toString());
+        JSONObject plan=new JSONObject().put("static",new JSONObject().put("packId",existing))
+                .put("animated",new JSONObject().put("name","Vídeos"));
+        Map<Boolean,String> results=importer.addSelection(selection,plan);
+        assertEquals(existing,results.get(false));
+        assertEquals(1,store.pack(existing).getJSONArray("stickers").length());
+        assertEquals("Vídeos",store.pack(results.get(true)).getString("name"));
+        assertTrue(store.pack(results.get(true)).getJSONArray("stickers").getJSONObject(0).getBoolean("draft"));
+        assertEquals(2,store.snapshot().getJSONArray("packs").length());
+    }
+
+    public void testTransferKeepsBytesMetadataAndBothPackCovers()throws Exception{
+        File audio=sound();
+        String source=importer.loose(List.of(new PackImporter.Source(image("first.png",Color.RED),"first.png"),
+                new PackImporter.Source(image("second.png",Color.BLUE),"second.png"),
+                new PackImporter.Source(audio,"first.opus")),null,"Source").get(0);
+        String target=store.create("Target",false).getString("id");
+        JSONObject before=store.pack(source).getJSONArray("stickers").getJSONObject(0);
+        String id=before.getString("id");
+        byte[] imageBytes=Files.readAllBytes(store.asset(source,before.getString("image")).toPath());
+        byte[] soundBytes=Files.readAllBytes(store.asset(source,before.getString("sound")).toPath());
+        store.transferSticker(source,id,target);
+        store.prune();
+        JSONObject after=new PackStore(sandbox).sticker(target,id);
+        assertTrue(Arrays.equals(imageBytes,Files.readAllBytes(store.asset(target,after.getString("image")).toPath())));
+        assertTrue(Arrays.equals(soundBytes,Files.readAllBytes(store.asset(target,after.getString("sound")).toPath())));
+        for(String key:List.of("image","sound")){before.remove(key);after.remove(key);}
+        assertEquals(before.toString(),after.toString());
+        JSONArray remaining=store.pack(source).getJSONArray("stickers");
+        assertEquals(1,remaining.length());
+        assertEquals(remaining.getJSONObject(0).getString("id"),store.pack(source).getString("coverSticker"));
+        assertEquals(id,store.pack(target).getString("coverSticker"));
+    }
     public void testRenameChangesOnlyLabelWithoutConvertingMedia()throws Exception{
         ArrayList<PackImporter.Source> files=new ArrayList<>();files.add(new PackImporter.Source(image("rename.png",Color.RED),"rename.png"));String id=importer.loose(files,null,"Rename").get(0);JSONObject before=store.pack(id).getJSONArray("stickers").getJSONObject(0);byte[] bytes=Files.readAllBytes(store.asset(id,before.getString("image")).toPath());
         String label=store.renameSticker(id,before.getString("id"),"  Meu nome novo 🎵  ");assertEquals("Meu nome novo 🎵",label);JSONObject after=new PackStore(sandbox).sticker(id,before.getString("id"));assertEquals(label,after.getString("label"));before.remove("label");after.remove("label");assertEquals(before.toString(),after.toString());assertTrue(Arrays.equals(bytes,Files.readAllBytes(store.asset(id,after.getString("image")).toPath())));

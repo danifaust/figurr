@@ -12,8 +12,78 @@ final class PackImporter {
     static final class Source {final File file;final String name;Source(File file,String name){this.file=file;this.name=name;}}
     private final PackStore store;private final MediaEngine engine;private final MediaEngine.Progress progress;
     PackImporter(PackStore store,MediaEngine.Progress progress){this.store=store;this.engine=new MediaEngine(store);this.progress=progress;}
+    static final class Selection {
+        final List<Source> files;
+        final Map<Source,JSONObject> media = new LinkedHashMap<>();
+        final Map<String,Source> sounds = new HashMap<>();
+        Selection(List<Source> files){this.files=files;}
+
+        int count(boolean animated){
+            int count=0;
+            for(JSONObject info:media.values())if(isAnimated(info)==animated)count++;
+            return count;
+        }
+    }
+    private static boolean isAnimated(JSONObject info){return !info.optString("kind").equals("image");}
+
+    Selection inspectSelection(List<Source> files)throws Exception{
+        Selection selection=new Selection(files);
+        for(Source file:files){
+            if(Rules.image(file.name)||Rules.video(file.name)){
+                selection.media.put(file,engine.inspect(file.file,file.name));
+            }else if(Rules.audio(file.name)){
+                if(selection.sounds.put(Rules.stem(file.name),file)!=null)
+                    throw new IOException(UiText.t("Há dois sons com o mesmo nome. Importe-os separadamente e escolha a associação."));
+            }else throw new IOException(UiText.t("Arquivo não suportado: ")+file.name);
+        }
+        if(selection.media.isEmpty())throw new IOException(UiText.t("Escolha ao menos uma imagem ou vídeo. Para áudio avulso, abra uma figurinha e use Adicionar som."));
+        if(selection.media.size()>Rules.MAX_ITEMS)throw new IOException(UiText.t("Selecione até 30 figurinhas por importação."));
+        return selection;
+    }
+
+    Map<Boolean,String> addSelection(Selection selection,JSONObject destinations)throws Exception{
+        Map<Boolean,String> ids=new LinkedHashMap<>();
+        Map<Boolean,String> names=new LinkedHashMap<>();
+        for(boolean animated:new boolean[]{false,true}){
+            int count=selection.count(animated);
+            if(count==0)continue;
+            JSONObject destination=destinations.getJSONObject(animated?"animated":"static");
+            String id=destination.optString("packId");
+            if(id.isEmpty()){
+                String name=PackStore.text(destination.optString("name"),"");
+                if(name.isEmpty())throw new IOException(UiText.t("Dê um nome ao novo pacote."));
+                names.put(animated,name);
+            }else{
+                JSONObject pack=store.pack(id);
+                if(pack.getBoolean("animated")!=animated)
+                    throw new IOException(UiText.t("Separe as figurinhas estáticas e animadas em pacotes diferentes."));
+                if(pack.getJSONArray("stickers").length()+count>Rules.MAX_ITEMS)
+                    throw new IOException(UiText.t("O máximo é 30 figurinhas por pacote."));
+            }
+            ids.put(animated,id);
+        }
+        if(store.checkpoint().getJSONArray("packs").length()+names.size()>Rules.MAX_PACKS)
+            throw new IOException(UiText.t("O app suporta até dez pacotes. Exporte um antes de remover da biblioteca."));
+        for(Map.Entry<Boolean,String> name:names.entrySet())
+            ids.put(name.getKey(),store.create(name.getValue(),name.getKey()).getString("id"));
+
+        int index=0;
+        for(Map.Entry<Source,JSONObject> entry:selection.media.entrySet()){
+            Source file=entry.getKey();
+            JSONObject info=entry.getValue();
+            Source sound=selection.sounds.get(Rules.stem(file.name));
+            if(sound==null&&selection.media.size()==1&&selection.sounds.size()==1)
+                sound=selection.sounds.values().iterator().next();
+            progress.update(UiText.t("Importando ")+(++index)+UiText.t(" de ")+selection.media.size()+"…");
+            addItem(ids.get(isAnimated(info)),item(file,sound,null,info));
+        }
+        return ids;
+    }
     private JSONObject item(Source source,Source sound,JSONObject specification)throws Exception{
-        JSONObject info=engine.inspect(source.file,source.name),item=new JSONObject().put("id",UUID.randomUUID().toString()).put("source",store.keepSource(source.file,source.name)).put("originalName",source.name).put("info",info);
+        return item(source,sound,specification,engine.inspect(source.file,source.name));
+    }
+    private JSONObject item(Source source,Source sound,JSONObject specification,JSONObject info)throws Exception{
+        JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("source",store.keepSource(source.file,source.name)).put("originalName",source.name).put("info",info);
         if(sound!=null)item.put("soundSource",store.keepSource(sound.file,sound.name)).put("soundName",sound.name);
         JSONObject options=MediaEngine.defaults(info);
         if(specification!=null){JSONObject settings=specification.optJSONObject("settings");if(settings!=null){
