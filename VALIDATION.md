@@ -194,10 +194,33 @@ readbacks run while the video plays.
 ## Play publication status
 
 Store copy and review instructions are in [the Play Console guide](docs/PLAY-CONSOLE.md).
-API 36 and the release-build/CI configuration are prepared. Upload-key Secrets
-must be configured before CI can create the real signed AAB. A published/in-app
-privacy policy, public support contact, final screenshots and the applicable
-Play Console declarations remain prerequisites for publishing. OIDC account
-setup is needed only for later automatic internal-track uploads; the first
-signed bundle can be downloaded and uploaded manually. No Play declarations
-or production publishing were performed here.
+API 36, release builds and upload-key signing are configured. The signed
+1.0.0/code 18 bundle passed Bundletool/signature checks; the user registered
+the existing upload-key Secrets without exposing them to the assistant.
+A public/in-app privacy policy, support contact, final screenshots and the
+applicable Play Console declarations are publication prerequisites. No Play
+declarations or production publishing were performed here.
+
+## Automatic internal-track access
+
+On 15 December 2026, the user explicitly authorized creation of
+`figurr-play@rapidgym.iam.gserviceaccount.com`, its Figurr-only testing access,
+and reuse of Rapid Gym's project, APIs, pool and OIDC provider. No JSON service
+account key was created. The shared provider condition preserves Rapid Gym's
+exact main/manual workflow and adds only Figurr's exact main/manual workflow.
+A 54-case claim matrix checked both allowed pairs and rejection of mismatched
+owners, repositories, workflows, branches and events.
+
+The accounts have separate repository-ID Workload Identity User bindings:
+Rapid Gym `1480058365`, Figurr `1496801215`. The new service account has no
+project roles. Play Console access is limited to Figurr's app information and
+testing releases; the workflow publishes only to the internal track.
+
+[Workflow run 49549196438](https://github.com/danifaust/figurr/actions/runs/49549196438)
+passed the real `verify_play` mode: disposable-JAR signing, short-lived OIDC
+Google authentication and a read-only internal-track API query. The API
+reported version code 18. Build, AAB upload and publishing were skipped as
+intended. No new release was submitted to validate access.
+
+The effective resources, exact provider condition, IAM principal and repository
+variables are recorded in [the CI guide](docs/GOOGLE-PLAY-CI.md).
