@@ -20,6 +20,8 @@ The source code is publicly available under a [noncommercial license](LICENSE).
 
 Figurr is written in Java and a local HTML/CSS/JavaScript WebView interface.
 WebP and Opus are built from their bundled sources through the Android NDK.
+Only their [native build subset](app/src/main/cpp/vendor/README.md) is bundled;
+upstream demos, distribution tools and unused neural model weights are omitted.
 The APK has no server, Baileys, device-pairing flow, or internet permission.
 Microphone permission is optional and requested only when recording is started.
 
