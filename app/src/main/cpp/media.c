@@ -15,7 +15,7 @@ typedef struct { WebPAnimEncoder *encoder; WebPConfig config; } Animation;
 static void fail(JNIEnv *env, const char *message) { jclass c=(*env)->FindClass(env,"java/io/IOException"); (*env)->ThrowNew(env,c,message); }
 
 static uint8_t byte_clamp(int n){return n<0?0:n>255?255:(uint8_t)n;}
-JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_yuv(JNIEnv *env,jclass cls,jobject target,jobject ybuf,jint yr,jint yp,jobject ubuf,jint ur,jint up,jobject vbuf,jint vr,jint vp,jint left,jint top,jint width,jint height,jboolean bt709,jboolean full) {
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_yuv(JNIEnv *env,jclass cls,jobject target,jobject ybuf,jint yr,jint yp,jobject ubuf,jint ur,jint up,jobject vbuf,jint vr,jint vp,jint left,jint top,jint width,jint height,jboolean bt709,jboolean full) {
     AndroidBitmapInfo info;void *pixels=NULL;
     uint8_t *y=(*env)->GetDirectBufferAddress(env,ybuf),*u=(*env)->GetDirectBufferAddress(env,ubuf),*v=(*env)->GetDirectBufferAddress(env,vbuf);
     jlong yc=(*env)->GetDirectBufferCapacity(env,ybuf),uc=(*env)->GetDirectBufferCapacity(env,ubuf),vc=(*env)->GetDirectBufferCapacity(env,vbuf);
@@ -35,7 +35,7 @@ JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_yuv(JNIEnv *env,
     AndroidBitmap_unlockPixels(env,target);
 }
 
-JNIEXPORT jlong JNICALL Java_br_com_figurinhas_audio_NativeMedia_begin(JNIEnv *env,jclass cls,jint quality) {
+JNIEXPORT jlong JNICALL Java_com_danifaust_figurr_NativeMedia_begin(JNIEnv *env,jclass cls,jint quality) {
     Animation *a=calloc(1,sizeof(*a));
     if(!a) { fail(env,"Sem memória para codificar a animação.");return 0; }
     WebPAnimEncoderOptions options; WebPAnimEncoderOptionsInit(&options); options.anim_params.loop_count=0;
@@ -45,7 +45,7 @@ JNIEXPORT jlong JNICALL Java_br_com_figurinhas_audio_NativeMedia_begin(JNIEnv *e
     if(!a->encoder) {free(a);fail(env,"Não foi possível iniciar o WebP.");return 0;}
     return (jlong)(intptr_t)a;
 }
-JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_frame(JNIEnv *env,jclass cls,jlong handle,jobject bitmap,jint timestamp) {
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_frame(JNIEnv *env,jclass cls,jlong handle,jobject bitmap,jint timestamp) {
     Animation *a=(Animation*)(intptr_t)handle; AndroidBitmapInfo info; void *pixels=NULL;
     if(!a || AndroidBitmap_getInfo(env,bitmap,&info)!=0 || info.width!=512 || info.height!=512 || info.format!=ANDROID_BITMAP_FORMAT_RGBA_8888) {fail(env,"Quadro inválido para WebP.");return;}
     if(AndroidBitmap_lockPixels(env,bitmap,&pixels)!=0){fail(env,"Não foi possível ler o quadro.");return;}
@@ -62,7 +62,7 @@ JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_frame(JNIEnv *en
     WebPPictureFree(&picture);free(rgba);
     if(!ok)fail(env,"Falha ao codificar um quadro da animação.");
 }
-JNIEXPORT jbyteArray JNICALL Java_br_com_figurinhas_audio_NativeMedia_finish(JNIEnv *env,jclass cls,jlong handle,jint duration) {
+JNIEXPORT jbyteArray JNICALL Java_com_danifaust_figurr_NativeMedia_finish(JNIEnv *env,jclass cls,jlong handle,jint duration) {
     Animation *a=(Animation*)(intptr_t)handle;WebPData data;WebPDataInit(&data);jbyteArray result=NULL;
     if(a && WebPAnimEncoderAdd(a->encoder,NULL,duration,NULL) && WebPAnimEncoderAssemble(a->encoder,&data)){
         result=(*env)->NewByteArray(env,(jsize)data.size);
@@ -70,10 +70,10 @@ JNIEXPORT jbyteArray JNICALL Java_br_com_figurinhas_audio_NativeMedia_finish(JNI
     }else fail(env,"Não foi possível finalizar o WebP.");
     WebPDataClear(&data);if(a){WebPAnimEncoderDelete(a->encoder);free(a);}return result;
 }
-JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_abandon(JNIEnv *env,jclass cls,jlong handle) {
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_abandon(JNIEnv *env,jclass cls,jlong handle) {
     Animation *a=(Animation*)(intptr_t)handle;if(a){WebPAnimEncoderDelete(a->encoder);free(a);}
 }
-JNIEXPORT jintArray JNICALL Java_br_com_figurinhas_audio_NativeMedia_webpInfo(JNIEnv *env,jclass cls,jbyteArray bytes) {
+JNIEXPORT jintArray JNICALL Java_com_danifaust_figurr_NativeMedia_webpInfo(JNIEnv *env,jclass cls,jbyteArray bytes) {
     jsize size=(*env)->GetArrayLength(env,bytes);jbyte *p=(*env)->GetByteArrayElements(env,bytes,NULL);WebPData data={(uint8_t*)p,(size_t)size};
     WebPDemuxer *demux=WebPDemux(&data);jint values[4]={0};
     if(demux){values[0]=WebPDemuxGetI(demux,WEBP_FF_CANVAS_WIDTH);values[1]=WebPDemuxGetI(demux,WEBP_FF_CANVAS_HEIGHT);values[2]=WebPDemuxGetI(demux,WEBP_FF_FRAME_COUNT);
@@ -81,7 +81,7 @@ JNIEXPORT jintArray JNICALL Java_br_com_figurinhas_audio_NativeMedia_webpInfo(JN
     }
     (*env)->ReleaseByteArrayElements(env,bytes,p,JNI_ABORT);jintArray result=(*env)->NewIntArray(env,4);(*env)->SetIntArrayRegion(env,result,0,4,values);return result;
 }
-JNIEXPORT jbyteArray JNICALL Java_br_com_figurinhas_audio_NativeMedia_webpFrame(JNIEnv *env,jclass cls,jbyteArray bytes,jint at) {
+JNIEXPORT jbyteArray JNICALL Java_com_danifaust_figurr_NativeMedia_webpFrame(JNIEnv *env,jclass cls,jbyteArray bytes,jint at) {
     jsize size=(*env)->GetArrayLength(env,bytes);jbyte *p=(*env)->GetByteArrayElements(env,bytes,NULL);WebPData data={(uint8_t*)p,(size_t)size};
     WebPAnimDecoderOptions options;WebPAnimDecoderOptionsInit(&options);options.color_mode=MODE_rgbA;
     int width=0,height=0;WebPGetInfo((uint8_t*)p,size,&width,&height);
@@ -105,7 +105,7 @@ static int page(FILE *out,const uint8_t *packet,int length,int flags,uint64_t gr
     for(int i=0;i<total;i++){crc^=(uint32_t)bytes[i]<<24;for(int bit=0;bit<8;bit++)crc=(crc<<1)^((crc&0x80000000)?0x04c11db7:0);}
     le32(bytes+22,crc);int ok=fwrite(bytes,1,total,out)==(size_t)total;free(bytes);return ok;
 }
-JNIEXPORT void JNICALL Java_br_com_figurinhas_audio_NativeMedia_opus(JNIEnv *env,jclass cls,jshortArray pcm,jint bitrate,jstring destination){
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_opus(JNIEnv *env,jclass cls,jshortArray pcm,jint bitrate,jstring destination){
     if(bitrate<16||bitrate>64||(*env)->GetArrayLength(env,pcm)>480000){fail(env,"Parâmetros de áudio inválidos.");return;}
     const char *path=(*env)->GetStringUTFChars(env,destination,NULL);FILE *out=fopen(path,"wb");(*env)->ReleaseStringUTFChars(env,destination,path);
     if(!out){fail(env,"Não foi possível criar o áudio.");return;}

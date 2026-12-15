@@ -17,9 +17,9 @@ Nome: **Figurr**. Idioma principal sugerido: **Português (Brasil)**. Acrescente
 | Preço | Gratuito |
 | Anúncios | Não contém anúncios |
 | Categoria | Arte e design, se disponível e adequada à ficha final |
-| Identificador atual | `br.com.figurinhas.audio` |
+| Identificador atual | `com.danifaust.figurr` |
 | Versão pública | `1.0.0` |
-| Código interno | `18`, acima dos builds privados anteriores |
+| Código interno | `18` |
 | Website | `https://github.com/danifaust/figurr` |
 | E-mail de suporte | Definir o endereço público de atendimento antes de publicar; não usar o e-mail noreply do Git |
 
