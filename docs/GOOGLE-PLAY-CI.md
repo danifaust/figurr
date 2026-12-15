@@ -101,6 +101,11 @@ e valida pacote, API 36+, release não depurável, idiomas offline e alinhamento
 nativo de 16 KB. Dependências e binários de ferramentas ficam em cache, fora
 do Git. As Actions são fixadas por commit.
 
+O Gradle usa o [cache público de Maven Central mantido pelo Google](https://cloud.google.com/docs/buildpacks/java#google-hosted_maven_central_mirror)
+antes de consultar Central diretamente, além do cache do setup-gradle. Isso
+reduz os downloads diretos em runners com saída compartilhada; não troca
+versões de dependências nem desabilita HTTPS.
+
 A assinatura só roda por execução manual na `main`. O arquivo temporário da
 chave é privado, removido ao sair e nunca incluído no artefato. Somente o job
 manual tem permissão de pedir token OIDC; só solicita o token Google quando
