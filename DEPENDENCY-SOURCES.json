@@ -3,12 +3,12 @@
     "version": "1.6.0",
     "url": "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz",
     "sha256": "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136",
-    "vendoredSubset": "app/src/main/cpp/vendor/README.md"
+    "buildSources": "cmake/NativeDependencies.cmake"
   },
   "opus": {
     "version": "1.6.1",
     "url": "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz",
     "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
-    "vendoredSubset": "app/src/main/cpp/vendor/README.md"
+    "buildSources": "cmake/NativeDependencies.cmake"
   }
 }
