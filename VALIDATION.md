@@ -62,6 +62,33 @@ The new metadata/license build was not installed on the user's phone and the
 instrumented suite was not repeated for it. Earlier device results above are
 not represented as a new device run. The installed private build remains intact.
 
+## Native vendor cleanup
+
+On 14 December 2026, 246 unused upstream distribution files were removed
+(30,532,090 bytes): examples, upstream tests, tools, alternative build systems,
+bindings and unused Opus neural models. The codec implementations, required
+headers/build metadata, supported CPU optimizations and legal notices remain.
+The retained upstream sources were not edited; optional tools/neural features
+are explicitly disabled in the app's CMake configuration, as in the prior build.
+See the [subset description](app/src/main/cpp/vendor/README.md).
+
+Validation after removal:
+
+- A fresh CMake directory and Gradle `clean` rebuilt the app and test APKs
+  offline for both `arm64-v8a` and `x86_64`; all 80 Gradle tasks executed.
+- All 53 Node and 16 JUnit tests passed, without skipped tests.
+- All 40 Android instrumented tests passed on the API 30 x86_64 emulator in
+  24.898 seconds, including native animation/Opus, video/audio conversion,
+  trimming, imports, preview behavior, persistence, languages and layout.
+- Lint had zero errors and the same `SetJavaScriptEnabled` warning.
+- Both packaged `libsticker_media.so` binaries are byte-for-byte identical
+  (SHA-256) to the binaries built before this cleanup. No app runtime source,
+  UI asset, codec version or public feature was changed.
+
+No new physical-device installation or WhatsApp send was performed for this
+source cleanup. These removals reduce the current source tree/archive;
+the deleted files remain in earlier Git commits.
+
 ## Play publication status
 
 Store copy and review instructions are in [the Play Console guide](docs/PLAY-CONSOLE.md).
