@@ -2,10 +2,11 @@
 
 This is the first public version. Earlier version numbers in
 [the development history](docs/DEVELOPMENT-HISTORY.md) identify private builds,
-not public releases. Renumbering does not reset the Android version code:
-`versionName` is `1.0.0` and `versionCode` is `18`, preserving upgrade eligibility
-from private builds with codes 1–17. The application ID and sticker provider
-authority are unchanged.
+not public releases. `versionName` is `1.0.0` and `versionCode` is `18`.
+The public application ID is `com.danifaust.figurr`, with provider authority
+`com.danifaust.figurr.stickers`. This is a separate installation from the
+earlier private prototype; its packs must be exported/imported to transfer
+them. Prior device/test results below describe the identifiers used then.
 
 ## Release preparation
 
@@ -120,6 +121,32 @@ download dependencies. Gradle's `--offline` flag alone does not prevent a first
 CMake download. See [native build/cache instructions](cmake/README.md).
 No physical-device installation or WhatsApp send was repeated for this build
 configuration change. Existing Git history still contains the former sources.
+
+## Public Android package identity
+
+The final public package is `com.danifaust.figurr`; the Java namespace/source
+directories, manifest, test packages, JNI exports, provider authority and store
+instructions were updated together. The provider is
+`com.danifaust.figurr.stickers`. Version remains `1.0.0` / internal code `18`.
+Earlier private-package data is not migrated automatically: export packs from
+the old installation and import them into the public app before removing it.
+
+Validation on 14 December 2026:
+
+- Offline clean build for both Android ABIs, app/test APKs, JUnit and lint
+  passed; all 80 Gradle tasks executed in 35 seconds.
+- All 53 Node tests and 16 JUnit tests passed, without skipped tests.
+- All 41 instrumented tests passed under `com.danifaust.figurr` on the API 30
+  emulator in 24.947 seconds. The new regression checks the installed package,
+  registered provider class/authority, exported state and WhatsApp read permission.
+- The Windows JNI smoke test passed with the renamed Java classes and native
+  exports: animated WebP, alpha/decode, three Opus bitrates and audio size bounds.
+- APK metadata confirmed package `com.danifaust.figurr`, launch activity
+  `com.danifaust.figurr.MainActivity`, version `1.0.0` and code `18`.
+- Lint had zero errors and the existing WebView JavaScript warning.
+
+Only the emulator was installed for this validation; the user's private app
+and its library on the physical phone were not modified.
 
 ## Play publication status
 

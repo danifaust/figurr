@@ -2,7 +2,7 @@
 
 App local em português, inglês e espanhol para criar, importar, editar e organizar pacotes pela integração oficial do WhatsApp. Android 9+ (API 28); arm64-v8a e x86_64. Versão 1.0.0, APK de desenvolvimento, assinado localmente, fora da Play Store. Não há servidor, Baileys, QR ou pareamento no APK.
 
-Identidade Figurr: púrpura, Manrope e um F dentro de uma superfície dobrada. [Guia visual offline](../design/index.html), [regras de uso e arquivos](../design/README.md) e [tokens](../design/tokens.json). Nome, ícone adaptativo, abertura e telas usam o mesmo sistema. O identificador interno foi mantido para preservar as atualizações e a biblioteca. A marca não depende de áudio ou de um recurso específico. App gratuito, sem anúncios.
+Identidade Figurr: púrpura, Manrope e um F dentro de uma superfície dobrada. [Guia visual offline](../design/index.html), [regras de uso e arquivos](../design/README.md) e [tokens](../design/tokens.json). Nome, ícone adaptativo, abertura e telas usam o mesmo sistema. O identificador público é `com.danifaust.figurr`. Ele cria uma instalação separada do protótipo privado; exporte os pacotes do app antigo e importe-os no Figurr para transferir a biblioteca. A marca não depende de áudio ou de um recurso específico. App gratuito, sem anúncios.
 
 O cabeçalho exibe apenas a marca, sem a frase do canto superior direito. O idioma segue o Android, com português como alternativa para idiomas não suportados. Para escolher manualmente, use **Sobre → Idioma do aplicativo**. Não altera o idioma do WhatsApp nem os nomes e arquivos dos pacotes existentes. [Detalhes de localização](../LOCALIZATION.md).
 
@@ -119,7 +119,7 @@ O app separa estáticas e animadas automaticamente em novos pacotes. Ao adiciona
 
 O Manifest solicita apenas RECORD_AUDIO, para a gravação opcional iniciada pelo usuário. A permissão é solicitada ao tocar em Começar a gravar; não é exigida para importar ou converter arquivos. O app não pede INTERNET, contatos, mensagens, mídia geral ou credenciais. A seleção usa o seletor Android de documentos. Biblioteca e originais ficam no armazenamento privado; exportações só vão ao destino escolhido. Backup em nuvem e transferência automática estão desativados. Não há telemetria ou anúncio. As credenciais do PoC Windows nunca foram copiadas.
 
-O provedor `br.com.figurinhas.audio.stickers` publica somente capa, imagens, sons e metadados de pacotes, como exige a integração oficial. É somente leitura, protegido pela permissão `com.whatsapp.sticker.READ`. Não lê conversas. Não envia mensagens; a confirmação para adicionar o pacote e o envio ocorrem no WhatsApp. Remover um pacote não revoga mensagens já enviadas.
+O provedor `com.danifaust.figurr.stickers` publica somente capa, imagens, sons e metadados de pacotes, como exige a integração oficial. É somente leitura, protegido pela permissão `com.whatsapp.sticker.READ`. Não lê conversas. Não envia mensagens; a confirmação para adicionar o pacote e o envio ocorrem no WhatsApp. Remover um pacote não revoga mensagens já enviadas.
 
 ## Compilar
 

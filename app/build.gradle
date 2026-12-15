@@ -1,14 +1,14 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'br.com.figurinhas.audio'
+    namespace 'com.danifaust.figurr'
     compileSdk 35
     buildToolsVersion '35.0.0'
     ndkVersion '27.0.12077973'
     defaultConfig {
-        applicationId 'br.com.figurinhas.audio'
+        applicationId 'com.danifaust.figurr'
         minSdk 28
         targetSdk 35
-        // Keep upgrades from private development builds (codes 1-17) compatible.
+        // Public Figurr identity; private builds used a separate application ID.
         versionCode 18
         versionName '1.0.0'
         testInstrumentationRunner project.findProperty('benchmarkRunner') ?: 'android.test.InstrumentationTestRunner'

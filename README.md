@@ -50,9 +50,10 @@ These commands build a development APK. Production signing keys and Play Store
 publishing configuration are not included. Before a Play Store submission,
 the current API 35 target must be migrated to API 36 or higher as described in
 the [publishing guide](docs/PLAY-CONSOLE.md). Updates to an existing installation
-require the same signing key; export your library before uninstalling.
-The internal version code remains higher than the private development builds
-so their installations can be updated without resetting user data.
+require the same application ID and signing key; export your library before
+uninstalling. The public app uses `com.danifaust.figurr`, separate from the
+earlier private prototype. Export packs from the old app and import them into
+Figurr to transfer that library; changing the package does not move app data.
 
 ## Documentation and examples
 
