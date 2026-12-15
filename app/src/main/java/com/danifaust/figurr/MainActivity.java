@@ -45,6 +45,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiText.configure(this);
+        if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
         try{store=PackStore.get(this);}catch(Exception e){new AlertDialog.Builder(this).setMessage(UiText.t("Não foi possível abrir a biblioteca local.")).setPositiveButton(UiText.t("Fechar"),(d,w)->finish()).show();return;}
         try{fitCache=new FitCache(getCacheDir());}catch(IOException failure){message(failure.getMessage());finish();return;}
         sizeHistory=new SizeHistory(getSharedPreferences("size-estimates",MODE_PRIVATE));
@@ -278,7 +279,8 @@ public final class MainActivity extends Activity {
         if(!uris.isEmpty())job(()->importUris(uris,"files","",""));
     }
     @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);if(ready)handleIncoming(intent);else setIntent(intent);}
-    @Override public void onBackPressed(){if(web!=null){web.evaluateJavascript("window.AppBack()",null);}else super.onBackPressed();}
+    private void navigateBack(){if(web!=null){web.evaluateJavascript("window.AppBack()",null);}else finish();}
+    @Override public void onBackPressed(){navigateBack();}
     @Override protected void onDestroy(){cancelRequested=true;analysisCancelled=true;if(voice!=null)voice.cancel();ready=false;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Android");web.destroy();web=null;}super.onDestroy();}
     private WebResourceResponse resource(WebResourceRequest request){
         try{

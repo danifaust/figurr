@@ -1,0 +1,148 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign_bundle:
+        description: Generate a signed AAB for manual Play Console upload
+        type: boolean
+        default: false
+      verify_play:
+        description: Only verify the upload key and Google Play access
+        type: boolean
+        default: false
+      publish_internal:
+        description: Publish to Google Play internal testing
+        type: boolean
+        default: false
+      release_notes:
+        description: Optional Portuguese release notes (up to 500 characters)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    if: github.event_name != 'workflow_dispatch' || !inputs.verify_play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .native-deps
+          key: native-${{ runner.os }}-${{ hashFiles('DEPENDENCY-SOURCES.json', 'cmake/NativeDependencies.cmake') }}
+      - name: Prepare Android SDK and test image
+        run: bash scripts/ci/setup-android.sh --emulator
+      - name: Test publisher and local JavaScript
+        run: |
+          python3 -m unittest discover -s scripts/play -p 'test_*.py'
+          node --test tests/*.test.mjs
+      - name: Build and check APKs and unsigned release bundle
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease
+      - name: Test on Android 16
+        run: bash scripts/ci/android-tests.sh
+      - name: Validate the release bundle
+        run: python3 scripts/ci/verify-bundle.py app/build/outputs/bundle/release/app-release.aab
+      - name: Store the unsigned bundle
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: figurr-sem-assinatura
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Store test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: figurr-testes
+          path: |
+            app/build/reports/
+            ${{ runner.temp }}/figurr-tests/
+          retention-days: 7
+
+  play:
+    name: Sign and optionally publish
+    if: >-
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      && (inputs.verify_play || (needs.build.result == 'success' && (inputs.sign_bundle || inputs.publish_internal))) }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: figurr-play-internal
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: '!inputs.verify_play'
+        with:
+          name: figurr-sem-assinatura
+          path: ${{ runner.temp }}/figurr
+      - name: Sign with the upload key
+        env:
+          VERIFY_PLAY: ${{ inputs.verify_play }}
+          PLAY_UPLOAD_KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          PLAY_UPLOAD_KEY_ALIAS: ${{ vars.PLAY_UPLOAD_KEY_ALIAS || 'cadimia-upload' }}
+        run: |
+          if [[ "$VERIFY_PLAY" == true ]]; then
+            bash scripts/play/sign-bundle.sh --verify
+          else
+            bash scripts/play/sign-bundle.sh
+          fi
+      - name: Store the signed bundle for manual upload
+        if: '!inputs.verify_play'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: figurr-assinado
+          path: ${{ runner.temp }}/figurr/figurr-signed.aab
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Get a short-lived Google Play access token
+        id: play_auth
+        if: inputs.verify_play || inputs.publish_internal
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Read the internal testing track
+        if: inputs.verify_play
+        env:
+          PLAY_API_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
+        run: python3 scripts/play/publish_internal.py --check-access
+      - name: Publish to internal testing
+        if: inputs.publish_internal && !inputs.verify_play
+        env:
+          PLAY_API_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
+          PLAY_RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: python3 scripts/play/publish_internal.py "$RUNNER_TEMP/figurr/figurr-signed.aab"

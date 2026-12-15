@@ -148,10 +148,49 @@ Validation on 14 December 2026:
 Only the emulator was installed for this validation; the user's private app
 and its library on the physical phone were not modified.
 
+## API 36 and release CI
+
+The app now compiles/targets API 36 using AGP 8.10.1, Gradle 8.11.1 and JDK 17.
+Build Tools 35.0.0, NDK 27.0.12077973 and CMake 3.22.1 remain pinned. Back events
+use OnBackInvokedCallback on API 33+ with the legacy path retained for older
+devices. Language splitting is disabled so all three languages work offline.
+
+The Android workflow follows Rapid Gym's build/sign/OIDC separation, with an
+extra sign-only mode for the first manual Play Console upload. Secrets are
+used only in a manual main-branch job. The user selected reuse of the Rapid Gym
+upload key; no production key was accessed or copied in this preparation.
+
+Local checks on 14 December 2026:
+
+- Debug app/test APKs, both ABI builds, JUnit, lint and release AAB generation
+  passed with the upgraded toolchain, followed by an offline build.
+- 53 Node tests, 16 JUnit tests, eight publisher tests and all 42 Android tests
+  passed without skips. API 30 compatibility suite: 26.033 seconds; the new
+  regression injects a real system Back event and checks delivery to the UI.
+- Lint: zero errors; warnings are SetJavaScriptEnabled (local WebView UI) and
+  UnusedAttribute (the API 33 Back flag is intentionally ignored on API 28–32).
+- Google Bundletool 1.18.0 validated the unsigned AAB: package
+  com.danifaust.figurr, version 1.0.0/code 18, target 36, non-debuggable release,
+  all languages retained, both native ABIs and 16 KB bundle/ELF alignment.
+  APK 16 KB ZIP alignment also passed. The Bundletool JAR SHA-256 is pinned.
+- Signing verification and AAB-signing modes both passed using a disposable
+  synthetic PKCS#12. The real upload key was not used; temporary keys were
+  removed. No production-signed bundle or Google Play upload is claimed here.
+- Bash syntax checks passed in Windows Git Bash, without WSL. Publisher tests
+  cover internal-track-only updates, localized notes, failed-edit cleanup,
+  duplicate codes, token redaction and no retry/deletion of uncertain commits.
+
+The workflow also runs the instrumented suite on Android 16 in GitHub Actions;
+its run logs provide that platform's execution result. This local validation
+does not claim a new physical-phone or Android 16 emulator run.
+
 ## Play publication status
 
 Store copy and review instructions are in [the Play Console guide](docs/PLAY-CONSOLE.md).
-The first public source version is not claimed to be Play-ready: API 36
-migration, a published/in-app privacy policy, public support contact, final
-screenshots and a production-signed release bundle remain prerequisites.
-No Play Console declarations or production publishing were performed here.
+API 36 and the release-build/CI configuration are prepared. Upload-key Secrets
+must be configured before CI can create the real signed AAB. A published/in-app
+privacy policy, public support contact, final screenshots and the applicable
+Play Console declarations remain prerequisites for publishing. OIDC account
+setup is needed only for later automatic internal-track uploads; the first
+signed bundle can be downloaded and uploaded manually. No Play declarations
+or production publishing were performed here.

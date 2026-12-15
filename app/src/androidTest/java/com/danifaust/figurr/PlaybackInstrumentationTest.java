@@ -45,6 +45,16 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
         until("(()=>{const v=document.getElementById('edit-media');return !v.error&&!v.paused&&!v.seeking&&v.currentTime>"+(start+.12)+"&&v.currentTime<"+(start+duration+.15)+";})()",10000);
         js("document.getElementById('edit-media').pause()");
     }
+    public void testSystemBackReachesTheWebViewWithoutClosingActivity()throws Exception{
+        launch();
+        js("window.savedBackHandler=window.AppBack;window.nativeBackEvents=0;window.AppBack=()=>{window.nativeBackEvents++;};true");
+        try{
+            getInstrumentation().waitForIdleSync();
+            try(InputStream command=new android.os.ParcelFileDescriptor.AutoCloseInputStream(getInstrumentation().getUiAutomation().executeShellCommand("input keyevent KEYCODE_BACK"))){while(command.read()!=-1){}}
+            until("window.nativeBackEvents===1",5000);
+            assertFalse(activity.isFinishing());
+        }finally{if(!activity.isFinishing())js("window.AppBack=window.savedBackHandler;delete window.savedBackHandler;true");}
+    }
     public void testPlaybackAfterMovingStartAndRapidSeeks()throws Exception{
         File input=new File(getInstrumentation().getTargetContext().getCacheDir(),"playback-synthetic.mp4");
         try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(input)){Rules.copy(in,out,2000000);}
