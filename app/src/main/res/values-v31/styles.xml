@@ -1,0 +1,6 @@
+<resources>
+  <style name="Theme.Figurr" parent="Base.Theme.Figurr">
+    <item name="android:windowSplashScreenBackground">@color/figurr_primary</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+  </style>
+</resources>

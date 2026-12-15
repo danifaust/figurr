@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const {trim,edge,mark,gesture}=createRequire(import.meta.url)('../app/src/main/assets/editor-math.js');
+test('trim stays inside source and between half and ten seconds',()=>{assert.deepEqual(trim(46,10,47),{start:37,duration:10,end:47});assert.deepEqual(trim(-2,.1,47),{start:0,duration:.5,end:.5});});
+test('start handle keeps end and clamps maximum duration',()=>{assert.deepEqual(edge('start',0,trim(20,5,47),47),{start:15,duration:10,end:25});assert.equal(edge('start',30,trim(20,5,47),47).duration,.5);});
+test('end handle keeps start and clamps duration and source end',()=>{assert.deepEqual(edge('end',100,trim(42,4,47),47),{start:42,duration:5,end:47});assert.equal(edge('end',0,trim(20,5,47),47).duration,.5);});
+test('drag uses stage coordinates matching native pan',()=>{assert.deepEqual(gesture({zoom:1,panX:0,panY:0},{x:0,y:0},{x:30,y:-15},1,300),{zoom:1,panX:20,panY:-10});});
+test('pinch keeps off-center source point anchored',()=>{assert.deepEqual(gesture({zoom:1,panX:0,panY:0},{x:60,y:30},{x:60,y:30},2,300),{zoom:2,panX:-40,panY:-20});});
+test('zoom and pan are bounded, including pinch beyond maximum',()=>{const a=gesture({zoom:2,panX:100,panY:-100},{x:0,y:0},{x:0,y:0},5,300);assert.deepEqual(a,{zoom:3,panX:100,panY:-100});});
+test('mark buttons accept playhead outside the old selection',()=>{assert.deepEqual(mark('start',30,trim(0,5,47),47),{start:30,duration:5,end:35});assert.deepEqual(mark('end',30,trim(0,5,47),47),{start:20,duration:10,end:30});assert.deepEqual(mark('start',46,trim(0,5,47),47),{start:46,duration:1,end:47});});

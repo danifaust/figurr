@@ -1,0 +1,51 @@
+{
+  "format": "figurinhas-audio",
+  "version": 1,
+  "name": "Reações do dia a dia",
+  "author": "Você",
+  "type": "static",
+  "stickers": [
+    {
+      "image": "assets/figurinha01.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 1"
+    },
+    {
+      "image": "assets/figurinha02.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 2"
+    },
+    {
+      "image": "assets/figurinha03.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 3"
+    },
+    {
+      "image": "assets/figurinha04.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 4"
+    },
+    {
+      "image": "assets/figurinha05.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 5"
+    },
+    {
+      "image": "assets/figurinha06.png",
+      "emojis": [
+        "😀"
+      ],
+      "label": "Reação 6"
+    }
+  ]
+}

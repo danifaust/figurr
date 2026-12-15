@@ -1,0 +1,100 @@
+[
+  {
+    "foreground": "surface",
+    "background": "primary",
+    "ratio": 6.55,
+    "AA_normal": true
+  },
+  {
+    "foreground": "surface",
+    "background": "primary-pressed",
+    "ratio": 8.94,
+    "AA_normal": true
+  },
+  {
+    "foreground": "ink",
+    "background": "background",
+    "ratio": 14.97,
+    "AA_normal": true
+  },
+  {
+    "foreground": "muted",
+    "background": "background",
+    "ratio": 5.38,
+    "AA_normal": true
+  },
+  {
+    "foreground": "muted",
+    "background": "surface",
+    "ratio": 5.77,
+    "AA_normal": true
+  },
+  {
+    "foreground": "on-primary-container",
+    "background": "primary-container",
+    "ratio": 8.97,
+    "AA_normal": true
+  },
+  {
+    "foreground": "inverse-muted",
+    "background": "inverse",
+    "ratio": 10.56,
+    "AA_normal": true
+  },
+  {
+    "foreground": "on-accent",
+    "background": "accent",
+    "ratio": 6.55,
+    "AA_normal": true
+  },
+  {
+    "foreground": "success",
+    "background": "success-container",
+    "ratio": 5.62,
+    "AA_normal": true
+  },
+  {
+    "foreground": "warning",
+    "background": "warning-container",
+    "ratio": 6.16,
+    "AA_normal": true
+  },
+  {
+    "foreground": "danger",
+    "background": "danger-container",
+    "ratio": 5.4,
+    "AA_normal": true
+  },
+  {
+    "foreground": "outline-strong",
+    "background": "surface",
+    "ratio": 3.51,
+    "kind": "control/focus",
+    "minimum": 3,
+    "passes": true
+  },
+  {
+    "foreground": "outline-strong",
+    "background": "background",
+    "ratio": 3.27,
+    "kind": "control/focus",
+    "minimum": 3,
+    "passes": true
+  },
+  {
+    "foreground": "primary",
+    "background": "background",
+    "ratio": 6.1,
+    "kind": "control/focus",
+    "minimum": 3,
+    "passes": true
+  },
+  {
+    "foreground": "accent",
+    "background": "inverse",
+    "ratio": 9.0,
+    "kind": "control/focus",
+    "minimum": 3,
+    "passes": true
+  }
+]

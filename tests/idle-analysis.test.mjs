@@ -1,0 +1,7 @@
+import {createRequire} from 'node:module';import {test} from 'node:test';import assert from 'node:assert/strict';
+const {create}=createRequire(import.meta.url)('../app/src/main/assets/idle-analysis.js');
+function fixture(){let jobs=new Map(),n=0,blocked=false;const runs=[];const task=create({run:k=>runs.push(k),blocked:()=>blocked,timers:{setTimeout:f=>{jobs.set(++n,f);return n;},clearTimeout:i=>jobs.delete(i)}});return {task,runs,block:v=>blocked=v,tick(){const current=[...jobs.values()];jobs.clear();current.forEach(f=>f());},count:()=>jobs.size};}
+test('changes debounce to only latest settings and render does not rearm',()=>{const f=fixture();f.task.update('a');f.task.update('b');f.task.update('b');assert.equal(f.count(),1);f.tick();assert.deepEqual(f.runs,['b']);f.task.update('b');f.tick();assert.deepEqual(f.runs,['b']);});
+test('playback or active work postpones automatic encoding',()=>{const f=fixture();f.block(true);f.task.update('a');f.tick();assert.equal(f.runs.length,0);f.block(false);f.tick();assert.deepEqual(f.runs,['a']);});
+test('failed attempt is not repeated until a change or explicit resume',()=>{const f=fixture();f.task.update('a');f.tick();f.task.wake();f.tick();assert.equal(f.runs.length,1);f.task.retry();f.tick();assert.equal(f.runs.length,2);});
+test('closing editor cancels pending work permanently',()=>{const f=fixture();f.task.update('a');f.task.stop();f.task.retry();f.task.update('b');f.tick();assert.equal(f.runs.length,0);});

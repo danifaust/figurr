@@ -1,0 +1,11 @@
+<resources>
+  <style name="Base.Theme.Figurr" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/figurr_background</item>
+    <item name="android:colorAccent">@color/figurr_primary</item>
+    <item name="android:statusBarColor">@color/figurr_background</item>
+    <item name="android:navigationBarColor">@color/figurr_background</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+  </style>
+  <style name="Theme.Figurr" parent="Base.Theme.Figurr"/>
+</resources>

@@ -1,0 +1,45 @@
+.gradle/
+.cxx/
+**/build/
+local.properties
+*.jks
+*.keystore
+
+# Machine-specific configuration and development notes
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+RESUME.md
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+
+# Generated binaries and release bundles (examples/*.zip are source fixtures)
+*.apk
+*.aab
+*.apks
+*.so
+*.dll
+*.exe
+*.o
+*.obj
+*.class
+*.a
+/outputs/
+/dist/
+
+# Signing material, pairing/authentication state and private captures
+*.p12
+*.pfx
+*.pem
+*.key
+session/
+sessions/
+creds.json
+pairing.*
+*-private.*
+benchmark-input.*
+editor-recovery*.json

@@ -1,0 +1,10 @@
+Figurr does not require a developer account, login, subscription, invitation, pairing code or payment. Creation and editing work offline.
+
+1. Open Figurr. If needed, select About > App language > English.
+2. Choose Create and import > Photos and videos. Select three test images of your own to create a static pack. Android's document picker grants access only to selected files.
+3. Open a sticker and choose Edit. Adjust the image or add audio. To test optional voice recording, choose Audio > Record my voice and grant microphone permission when prompted. Stop recording, choose Use this recording, then save. Do not use private media.
+4. To test animations, import short videos or animated files into a separate animated pack. Video conversion starts only after choosing Convert and save.
+5. Review the saved result. The preview starts paused; tap Play to start it.
+6. Add to WhatsApp requires a compatible WhatsApp installation configured with the reviewer's own account. This is a separate app's requirement; Figurr does not request WhatsApp credentials or read chats. Packs must contain 3–30 ready stickers of the same type. Sending is performed by the user inside WhatsApp, never automatically by Figurr.
+
+The basic editor and import/export flows can be reviewed without WhatsApp. There are no test credentials to provide. Microphone access is optional; an imported audio file can be used instead.
