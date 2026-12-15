@@ -30,20 +30,24 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
     private void launch()throws Exception{
         activity=getInstrumentation().startActivitySync(new Intent(getInstrumentation().getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
         getInstrumentation().runOnMainSync(()->{web=find(activity.getWindow().getDecorView());activity.setShowWhenLocked(true);activity.setTurnScreenOn(true);activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);});
-        until("Boolean(document.getElementById('main').childElementCount && window.ClipPlayback)",10000);
+        until("Boolean(document.getElementById('main').childElementCount && window.ClipPlayback && document.readyState==='complete' && state.operation!==undefined)",10000);
     }
     private void fixture(File input)throws Exception{
         launch();getInstrumentation().runOnMainSync(()->web.getSettings().setMediaPlaybackRequiresUserGesture(false)); // test clicks; production stays true
         PackStore store=PackStore.get(getInstrumentation().getTargetContext());String key=store.keepSource(input,"playback-test.mp4");temporarySource=store.source(key);
         JSONObject info=new MediaEngine(store).inspect(input,"playback-test.mp4"),item=new JSONObject().put("id","playback-item").put("source",key).put("originalName","Test.mp4").put("info",info).put("animated",true).put("draft",true).put("image","unused.png").put("settings",MediaEngine.defaults(info)).put("emojis",new JSONArray().put("🎬"));
         JSONObject pack=new JSONObject().put("id","playback-fixture").put("name","Playback test").put("author","Test").put("version","1").put("animated",true).put("issues",new JSONArray().put("Draft")).put("stickers",new JSONArray().put(item));
-        js("NativeReceive("+new JSONObject().put("type","state").put("packs",new JSONArray().put(pack)).put("busy",false).toString()+");NativeReceive({type:'openEditor',packId:'playback-fixture',stickerId:'playback-item'});document.getElementById('edit-media').volume=0;");
+        // This pack exists only in JavaScript. Native size analysis would finish by
+        // replacing it with the real (empty) catalog, racing slower CI WebViews.
+        js("window.post=()=>{};NativeReceive("+new JSONObject().put("type","state").put("packs",new JSONArray().put(pack)).put("busy",false).toString()+");NativeReceive({type:'openEditor',packId:'playback-fixture',stickerId:'playback-item'});document.getElementById('edit-media').volume=0;");
         until("document.getElementById('edit-media').readyState>=2 && !document.getElementById('edit-media').seeking",10000);
     }
     private void moveAndPlay(double start,double duration)throws Exception{
-        js("document.getElementById('edit-duration').value="+duration+";document.getElementById('edit-duration').dispatchEvent(new Event('change'));document.getElementById('trim-start-slider').value="+start+";document.getElementById('trim-start-slider').dispatchEvent(new Event('input'));document.getElementById('clip-play').click();");
-        until("(()=>{const v=document.getElementById('edit-media');return !v.error&&!v.paused&&!v.seeking&&v.currentTime>"+(start+.12)+"&&v.currentTime<"+(start+duration+.15)+";})()",10000);
-        js("document.getElementById('edit-media').pause()");
+        // Latch an actual playback event before the controller pauses at the cut.
+        // A host-side poll can miss the entire 0.6-second interval on a busy VM.
+        js("window.playbackObserved=false;window.observePlayback=()=>{const v=document.getElementById('edit-media');if(!v.error&&!v.paused&&!v.seeking&&v.currentTime>"+(start+.12)+"&&v.currentTime<"+(start+duration+.15)+")window.playbackObserved=true;};document.getElementById('edit-media').addEventListener('timeupdate',observePlayback,true);document.getElementById('edit-duration').value="+duration+";document.getElementById('edit-duration').dispatchEvent(new Event('change'));document.getElementById('trim-start-slider').value="+start+";document.getElementById('trim-start-slider').dispatchEvent(new Event('input'));document.getElementById('clip-play').click();");
+        try{until("window.playbackObserved===true",10000);}
+        finally{js("document.getElementById('edit-media').removeEventListener('timeupdate',observePlayback,true);document.getElementById('edit-media').pause()");}
     }
     public void testSystemBackReachesTheWebViewWithoutClosingActivity()throws Exception{
         launch();
