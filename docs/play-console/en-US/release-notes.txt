@@ -1,1 +1,1 @@
-The first public Figurr release: create and edit static and animated stickers, add audio or record your voice, import packs, and use the app in Portuguese, English or Spanish.
+Choose a destination pack before importing and add stickers to the same pack over multiple imports. Move stickers while keeping their images and audio. See what a pack needs for WhatsApp and find compression controls under Advanced settings.

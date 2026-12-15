@@ -1,4 +1,4 @@
-# Figurr 1.0.0 — textos para a Play Console
+# Figurr 1.0.1 — textos para a Play Console
 
 Nome, descrição curta, descrição completa e notas prontas para copiar. Limites verificados por idioma: 30/80/4000/500 caracteres.
 
@@ -42,10 +42,10 @@ O envio acontece dentro do WhatsApp. Animações e áudio dependem do suporte da
 Figurr é um app independente, sem afiliação ou endosso da Meta ou do WhatsApp.
 ```
 
-Notas da versão 1.0.0:
+Notas da versão 1.0.1:
 
 ```text
-Primeira versão pública do Figurr: criação e edição de figurinhas estáticas e animadas, áudio e gravação de voz, importação de pacotes e interface em português, inglês e espanhol.
+Escolha o pacote de destino antes de importar e adicione figurinhas em várias etapas ao mesmo pacote. Mova figurinhas mantendo imagem e áudio. Veja o que falta para usar o pacote no WhatsApp e encontre os controles de compressão nos ajustes avançados.
 ```
 
 ## en-US
@@ -88,10 +88,10 @@ Sending happens inside WhatsApp. Animation and sound depend on support in your i
 Figurr is an independent app, not affiliated with or endorsed by Meta or WhatsApp.
 ```
 
-Notas da versão 1.0.0:
+Notas da versão 1.0.1:
 
 ```text
-The first public Figurr release: create and edit static and animated stickers, add audio or record your voice, import packs, and use the app in Portuguese, English or Spanish.
+Choose a destination pack before importing and add stickers to the same pack over multiple imports. Move stickers while keeping their images and audio. See what a pack needs for WhatsApp and find compression controls under Advanced settings.
 ```
 
 ## es-ES
@@ -134,8 +134,8 @@ El envío se realiza dentro de WhatsApp. La animación y el sonido dependen de l
 Figurr es una app independiente, sin afiliación ni respaldo de Meta o WhatsApp.
 ```
 
-Notas da versão 1.0.0:
+Notas da versão 1.0.1:
 
 ```text
-Primera versión pública de Figurr: crea y edita stickers estáticos y animados, añade audio o graba tu voz, importa paquetes y usa la app en portugués, inglés o español.
+Elige el paquete de destino antes de importar y añade stickers al mismo paquete en varias importaciones. Mueve stickers conservando la imagen y el audio. Consulta qué falta para usar el paquete en WhatsApp y encuentra los controles de compresión en Ajustes avanzados.
 ```

@@ -1,4 +1,4 @@
-Figurr 1.0.0 — Licenses / Licenças / Licencias
+Figurr 1.0.1 — Licenses / Licenças / Licencias
 
 The original Figurr code and assets are source-available under the license below. Third-party components retain their own licenses.
 
