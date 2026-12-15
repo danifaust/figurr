@@ -39,55 +39,86 @@ aumente `versionCode` antes de reenviar um código já aceito pela Play.
 
 ## Publicação automática posterior no teste interno
 
-Após o primeiro envio manual, configure uma conta de serviço exclusiva para o
-Figurr, no projeto Google Cloud que você administra. Não precisa criar chave
-JSON nem ampliar as permissões da conta usada pelo Rapid Gym.
+A configuração foi validada em **15/12/2026**. O projeto, as APIs, o pool e o
+provedor OIDC do Rapid Gym são compartilhados. Cada app usa sua própria conta
+de serviço e um vínculo limitado ao ID do seu repositório; não há chave JSON.
 
-1. Ative Google Play Android Developer API, IAM, IAM Credentials e Security
-   Token Service nesse projeto.
-2. Em **IAM → Service Accounts**, crie `figurr-play`, sem chave de acesso.
-3. Na Play Console, em **Usuários e permissões**, adicione o e-mail dessa conta
-   e dê acesso apenas ao Figurr, para visualizar o app e publicar em faixas de
-   teste. Não conceda publicação em produção ou administração da conta.
-4. Em **IAM → Workload Identity Federation**, crie o pool `figurr-ci`, provedor
-   `github`, tipo OIDC, issuer `https://token.actions.githubusercontent.com`.
-   Use este mapeamento:
+| Recurso | Configuração atual |
+|---|---|
+| Projeto Google Cloud | `rapidgym` — número `370499428887` |
+| Pool compartilhado | `rapid-gym-ci` |
+| Provedor compartilhado | `github` |
+| Emissor | `https://token.actions.githubusercontent.com` |
+| Conta de serviço do Figurr | `figurr-play@rapidgym.iam.gserviceaccount.com` |
 
-   | Atributo Google | Atributo do token |
-   |---|---|
-   | `google.subject` | `assertion.sub` |
-   | `attribute.repository_id` | `assertion.repository_id` |
+### Restrições do provedor compartilhado
 
-   Condição do provedor:
+O mapeamento continua `google.subject = assertion.sub` e
+`attribute.repository_id = assertion.repository_id`. A condição aceita apenas
+os dois workflows exatos, na `main`, por execução manual:
 
-   ```text
-   assertion.repository_owner_id=='52764616' && assertion.repository_id=='1496801215' && assertion.workflow_ref=='danifaust/figurr/.github/workflows/android.yml@refs/heads/main' && assertion.event_name=='workflow_dispatch'
-   ```
+```text
+assertion.repository_owner_id=='52764616' &&
+assertion.event_name=='workflow_dispatch' &&
+((assertion.repository_id=='1480058365' &&
+  assertion.workflow_ref=='danifaust/rapid-gym/.github/workflows/android.yml@refs/heads/main') ||
+ (assertion.repository_id=='1496801215' &&
+  assertion.workflow_ref=='danifaust/figurr/.github/workflows/android.yml@refs/heads/main'))
+```
 
-5. Na conta `figurr-play`, conceda **Workload Identity User** ao principal
-   abaixo, substituindo `PROJECT_NUMBER` pelo número do projeto:
+Ao manter essa condição, preserve o par repositório/workflow de cada app.
+Outros proprietários, repositórios, branches e eventos não são aceitos.
 
-   ```text
-   principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/figurr-ci/attribute.repository_id/1496801215
-   ```
+### Isolamento das contas de serviço
 
-6. Em [Variables do Figurr](https://github.com/danifaust/figurr/settings/variables/actions),
-   configure:
+Na conta `figurr-play`, o papel **Workload Identity User** é concedido somente a:
 
-   | Variável | Valor |
-   |---|---|
-   | `PLAY_SERVICE_ACCOUNT` | `figurr-play@PROJECT_ID.iam.gserviceaccount.com` |
-   | `PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/figurr-ci/providers/github` |
-   | `PLAY_UPLOAD_KEY_ALIAS` | Opcional; padrão `cadimia-upload` |
+```text
+principalSet://iam.googleapis.com/projects/370499428887/locations/global/workloadIdentityPools/rapid-gym-ci/attribute.repository_id/1496801215
+```
 
-7. Execute o workflow na `main` com somente **Only verify the upload key and
-   Google Play access** (`verify_play`). Ele assina um JAR descartável e faz
-   uma consulta de leitura ao teste interno; não envia AAB. Essa opção tem
-   prioridade quando combinada com as demais.
-8. Para os próximos envios, aumente o código, aguarde os testes e execute com
-   **Publish to Google Play internal testing** (`publish_internal`). Notas
-   pt-BR opcionais podem ser fornecidas no formulário; por padrão são usados
-   os textos versionados nos três idiomas.
+A conta `rapid-gym-play` mantém seu vínculo separado ao repositório
+`1480058365`. Compartilhar o provedor não permite que o workflow de um app
+assuma a identidade do outro. A conta do Figurr foi criada sem papéis de
+projeto e sem criar chaves de conta de serviço.
+
+Na Play Console, `figurr-play` está ativo com acesso apenas a
+`com.danifaust.figurr`: **Ver informações do app (somente leitura)** e
+**Liberar apps para as faixas de teste**, com o acesso de qualidade somente
+leitura herdado. Não há acesso administrativo, financeiro, de produção ou a
+outros apps. A permissão do Google abrange as faixas de teste do app; o script
+do workflow limita a publicação à faixa **interna**.
+
+### Variáveis e uso do workflow
+
+Estas [Variables do Figurr](https://github.com/danifaust/figurr/settings/variables/actions)
+já estão cadastradas:
+
+| Variável | Valor |
+|---|---|
+| `PLAY_SERVICE_ACCOUNT` | `figurr-play@rapidgym.iam.gserviceaccount.com` |
+| `PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/370499428887/locations/global/workloadIdentityPools/rapid-gym-ci/providers/github` |
+| `PLAY_UPLOAD_KEY_ALIAS` | Opcional; padrão `cadimia-upload` |
+
+Os dois Secrets de upload descritos acima também estão configurados. Não é
+necessário criar outra chave de upload ou uma chave JSON de conta de serviço.
+
+1. Para conferir o acesso, execute na `main` somente **Only verify the upload
+   key and Google Play access** (`verify_play`). Ele assina um JAR descartável
+   e consulta a faixa interna; não envia AAB. Essa opção tem prioridade quando
+   combinada com as demais.
+2. Para um novo envio, aumente `versionCode` acima do maior código já aceito na
+   Play Console. A verificação atual encontrou o código **18**; o próximo deve
+   ser pelo menos **19**, desde que não exista outro código mais recente.
+3. Após os testes, execute na `main` **Publish to Google Play internal testing**
+   (`publish_internal`). O CI compila, testa, assina e envia à faixa interna.
+   Notas pt-BR opcionais podem ser fornecidas no formulário; por padrão são
+   usados os textos versionados nos três idiomas. Pushes comuns continuam
+   executando validação sem publicar.
+
+A [verificação de acesso aprovada](https://github.com/danifaust/figurr/actions/runs/49549196438)
+confirmou assinatura e autenticação OIDC, além da leitura do código 18 na faixa
+interna. Nenhum AAB ou nova versão foi enviado nessa verificação.
 
 Se o envio parar durante o commit, confira a faixa na Play Console antes de
 repetir. O script não tenta novamente um commit de resultado incerto. Não há
