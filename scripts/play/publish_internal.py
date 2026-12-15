@@ -84,7 +84,9 @@ def publish(token, bundle_path, notes):
             release["releaseNotes"] = notes
         play_request(token, "PUT", track_path, payload={"track": "internal", "releases": [release]})
         commit_started = True
-        play_request(token, "POST", f"{edit_path}:commit")
+        # Internal updates can roll out independently of changes awaiting store review.
+        commit_query = "changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW"
+        play_request(token, "POST", f"{edit_path}:commit?{commit_query}")
         print(f"Google Play committed internal testing for {PACKAGE}, version code {version_code}.")
     finally:
         if not commit_started:

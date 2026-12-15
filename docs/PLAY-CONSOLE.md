@@ -1,4 +1,4 @@
-# Figurr 1.0.0 — guia da Play Console
+# Figurr 1.0.1 — guia da Play Console
 
 Preparado em 14/12/2026. Este documento orienta o preenchimento; não representa envio para análise ou aprovação pela Google Play.
 
@@ -18,8 +18,8 @@ Nome: **Figurr**. Idioma principal sugerido: **Português (Brasil)**. Acrescente
 | Anúncios | Não contém anúncios |
 | Categoria | Arte e design, se disponível e adequada à ficha final |
 | Identificador atual | `com.danifaust.figurr` |
-| Versão pública | `1.0.0` |
-| Código interno | `18` |
+| Versão preparada | `1.0.1` |
+| Código interno | `19` |
 | Website | `https://github.com/danifaust/figurr` |
 | E-mail de suporte | Definir o endereço público de atendimento antes de publicar; não usar o e-mail noreply do Git |
 
@@ -62,7 +62,7 @@ O projeto usa `compileSdk 36` e `targetSdk 36`, com Gradle 8.11.1 e AGP 8.10.1. 
 
 O workflow Android testa e gera um **Android App Bundle de release**. O [guia de CI](GOOGLE-PLAY-CI.md) explica os dois secrets para assinar com a chave de upload escolhida pelo titular (a mesma do Rapid Gym), baixar o AAB assinado para o primeiro envio manual e configurar OIDC para envios posteriores ao teste interno. A chave de produção não fica no repositório. O APK debug não é o arquivo para a Play Console.
 
-Começar por Teste interno, usar as notas 1.0.0 nos três idiomas e conferir instalação, importação, gravação, biblioteca e adição ao WhatsApp. Cumprir as etapas de teste e acesso à produção exigidas para a conta exibidas no Console. Não presumir que requisitos específicos de contas pessoais se aplicam igualmente a toda conta. [Fluxo oficial de criação e publicação](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en).
+Começar por Teste interno, usar as notas da versão nos três idiomas e conferir instalação, importação, gravação, biblioteca e adição ao WhatsApp. Cumprir as etapas de teste e acesso à produção exigidas para a conta exibidas no Console. Não presumir que requisitos específicos de contas pessoais se aplicam igualmente a toda conta. [Fluxo oficial de criação e publicação](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en).
 
 ## Checklist antes do envio
 

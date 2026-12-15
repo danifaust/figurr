@@ -1,1 +1,1 @@
-Primeira versão pública do Figurr: criação e edição de figurinhas estáticas e animadas, áudio e gravação de voz, importação de pacotes e interface em português, inglês e espanhol.
+Escolha o pacote de destino antes de importar e adicione figurinhas em várias etapas ao mesmo pacote. Mova figurinhas mantendo imagem e áudio. Veja o que falta para usar o pacote no WhatsApp e encontre os controles de compressão nos ajustes avançados.

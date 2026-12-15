@@ -34,8 +34,8 @@ JSON de conta de serviço. O app é `com.danifaust.figurr`.
 
 Para esse primeiro AAB manual, não são necessárias as variáveis Google abaixo.
 Um push na `main` também guarda o bundle **sem assinatura** para inspeção. Todos
-os artefatos expiram em sete dias. A versão atual é `1.0.0`, código `18`;
-aumente `versionCode` antes de reenviar um código já aceito pela Play.
+os artefatos expiram em sete dias. O primeiro bundle foi `1.0.0`, código `18`.
+Cada novo envio precisa de um código ainda não usado na Play.
 
 ## Publicação automática posterior no teste interno
 
@@ -121,8 +121,8 @@ confirmou assinatura e autenticação OIDC, além da leitura do código 18 na fa
 interna. Nenhum AAB ou nova versão foi enviado nessa verificação.
 
 Se o envio parar durante o commit, confira a faixa na Play Console antes de
-repetir. O script não tenta novamente um commit de resultado incerto. Não há
-opção de publicação em produção neste workflow.
+repetir. O script preserva alterações pendentes de revisão e não repete um
+commit de resultado incerto. O workflow publica apenas no teste interno.
 
 ## Validações e isolamento
 

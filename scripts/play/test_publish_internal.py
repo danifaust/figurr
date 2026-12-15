@@ -42,14 +42,16 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(release['versionCodes'], ['18'])
         self.assertEqual(release['status'], 'completed')
         self.assertEqual(release['releaseNotes'], notes)
-        self.assertTrue(request.call_args.args[2].endswith(':commit'))
+        self.assertTrue(request.call_args.args[2].endswith(
+            ':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW'
+        ))
 
     def test_failed_upload_deletes_uncommitted_edit(self):
         bundle, mock = self.publish([{'id': 'edit'}, {}, play.PlayError('upload failed'), {}])
         with mock as request, self.assertRaises(play.PlayError):
             play.publish('test-token', bundle, [])
         self.assertEqual(request.call_args.args[1], 'DELETE')
-        self.assertFalse(any(c.args[2].endswith(':commit') for c in request.call_args_list))
+        self.assertFalse(any(':commit?' in c.args[2] for c in request.call_args_list))
 
     def test_reused_code_is_not_committed(self):
         bundle, mock = self.publish([{'id': 'edit'}, {'releases': [{'versionCodes': ['18']}]}, {'versionCode': 18}, {}])
@@ -62,7 +64,7 @@ class PublisherTest(unittest.TestCase):
         bundle, mock = self.publish([{'id': 'edit'}, {}, {'versionCode': 18}, {}, play.PlayError('uncertain')])
         with mock as request, self.assertRaises(play.PlayError):
             play.publish('test-token', bundle, [])
-        self.assertEqual(sum(c.args[2].endswith(':commit') for c in request.call_args_list), 1)
+        self.assertEqual(sum(':commit?' in c.args[2] for c in request.call_args_list), 1)
         self.assertFalse(any(c.args[1] == 'DELETE' for c in request.call_args_list))
 
     def test_release_notes_include_three_languages_and_override_only_portuguese(self):
