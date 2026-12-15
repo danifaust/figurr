@@ -184,6 +184,13 @@ The workflow also runs the instrumented suite on Android 16 in GitHub Actions;
 its run logs provide that platform's execution result. This local validation
 does not claim a new physical-phone or Android 16 emulator run.
 
+The short-clip regression uses real playing events and the browser's played
+ranges so delayed media callbacks do not erase evidence of playback. Synthetic
+UI fixtures isolate native catalog updates. Preview size-estimation readbacks
+are deferred while video is playing/seeking, and transport button markup is
+updated only on state changes. The playback test checks that no estimation
+readbacks run while the video plays.
+
 ## Play publication status
 
 Store copy and review instructions are in [the Play Console guide](docs/PLAY-CONSOLE.md).

@@ -63,9 +63,10 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
     public void testPlaybackAfterMovingStartAndRapidSeeks()throws Exception{
         File input=new File(getInstrumentation().getTargetContext().getCacheDir(),"playback-synthetic.mp4");
         try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(input)){Rules.copy(in,out,2000000);}
-        try{fixture(input);moveAndPlay(.7,.6);moveAndPlay(.1,.6);moveAndPlay(.9,.6);
+        try{fixture(input);js("window.playbackReadbacks=0;window.detailBeforePlayback=StickerSize.detail;StickerSize.detail=media=>{if(media.tagName==='VIDEO'&&!media.paused)playbackReadbacks++;return detailBeforePlayback(media);}");moveAndPlay(.7,.6);moveAndPlay(.1,.6);moveAndPlay(.9,.6);
             js("document.getElementById('edit-duration').value=.5;document.getElementById('edit-duration').dispatchEvent(new Event('change'));document.getElementById('clip-play').click();");
             until("(()=>{const v=document.getElementById('edit-media');return !v.error&&v.paused&&v.currentTime>=1.39&&v.currentTime<1.65;})()",4000);
+            assertEquals("No size-estimation readbacks during playback","0",js("window.playbackReadbacks"));
         }finally{input.delete();}
     }
     /** Explicit opt-in regression with the user's already authorized private cache input. */
