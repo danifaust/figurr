@@ -58,15 +58,15 @@ Definir o público-alvo real e responder ao questionário IARC; não pré-fixar 
 
 ## Bundle, assinatura e primeira versão
 
-Há um bloqueio técnico conhecido: o projeto atualmente usa `compileSdk 35` e `targetSdk 35`. Em 14/12/2026, novos apps de celular precisam mirar **Android 16 / API 36**. Migrar SDK/ferramentas, verificar as mudanças de comportamento e repetir os testes antes de enviar à loja. Esta preparação de textos não realizou essa migração. [Requisito oficial de API](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en).
+O projeto usa `compileSdk 36` e `targetSdk 36`, com Gradle 8.11.1 e AGP 8.10.1. A navegação Voltar foi adaptada para Android 16. Em 14/12/2026, novos apps de celular precisam mirar **Android 16 / API 36**. [Requisito oficial de API](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en).
 
-Depois da migração, gerar um **Android App Bundle de release assinado** com chave de upload sob controle do titular e usar Play App Signing. O APK debug desta pasta não é um bundle pronto para a Play Console. O projeto ainda não contém chave de produção nem workflow de publicação. Não reutilizar automaticamente a chave ou o acesso de outro app.
+O workflow Android testa e gera um **Android App Bundle de release**. O [guia de CI](GOOGLE-PLAY-CI.md) explica os dois secrets para assinar com a chave de upload escolhida pelo titular (a mesma do Rapid Gym), baixar o AAB assinado para o primeiro envio manual e configurar OIDC para envios posteriores ao teste interno. A chave de produção não fica no repositório. O APK debug não é o arquivo para a Play Console.
 
 Começar por Teste interno, usar as notas 1.0.0 nos três idiomas e conferir instalação, importação, gravação, biblioteca e adição ao WhatsApp. Cumprir as etapas de teste e acesso à produção exigidas para a conta exibidas no Console. Não presumir que requisitos específicos de contas pessoais se aplicam igualmente a toda conta. [Fluxo oficial de criação e publicação](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en).
 
 ## Checklist antes do envio
 
-- [ ] Migrar e validar API 36 ou superior conforme a exigência vigente.
+- [x] Migrar o build para API 36 conforme a exigência vigente; conferir resultados em VALIDATION.md.
 - [ ] Confirmar pacote definitivo, e-mail público e público-alvo.
 - [ ] Publicar política de privacidade e disponibilizá-la dentro do app.
 - [ ] Completar ficha nos três idiomas, capturas reais e declarações.

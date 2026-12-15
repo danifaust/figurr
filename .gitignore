@@ -17,6 +17,7 @@ RESUME.md
 !.env.example
 __pycache__/
 *.pyc
+*.stackdump
 
 # Generated binaries and release bundles (examples/*.zip are source fixtures)
 *.apk

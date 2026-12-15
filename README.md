@@ -27,9 +27,9 @@ Microphone permission is optional and requested only when recording is started.
 
 ## Build and test
 
-Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0, NDK 27.0.12077973,
+Use JDK 17, Android SDK Platform 36, Build Tools 35.0.0, NDK 27.0.12077973,
 and CMake 3.22.1. Set `ANDROID_HOME` or set `sdk.dir` in an untracked
-`local.properties` file. The wrapper uses Gradle 8.9 and AGP 8.7.3.
+`local.properties` file. The wrapper uses Gradle 8.11.1 and AGP 8.10.1.
 
 ```sh
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -47,9 +47,11 @@ With a test device or emulator connected, run the instrumented suite:
 ```
 
 These commands build a development APK. Production signing keys and Play Store
-publishing configuration are not included. Before a Play Store submission,
-the current API 35 target must be migrated to API 36 or higher as described in
-the [publishing guide](docs/PLAY-CONSOLE.md). Updates to an existing installation
+publishing credentials are not included. The app targets API 36. The
+[Google Play CI guide](docs/GOOGLE-PLAY-CI.md) explains how to generate a signed
+AAB and publish to internal testing using the Rapid Gym methodology.
+Store declarations and privacy/contact assets are described in the
+[publishing guide](docs/PLAY-CONSOLE.md). Updates to an existing installation
 require the same application ID and signing key; export your library before
 uninstalling. The public app uses `com.danifaust.figurr`, separate from the
 earlier private prototype. Export packs from the old app and import them into
@@ -62,6 +64,7 @@ Figurr to transfer that library; changing the package does not move app data.
 - [Localization](LOCALIZATION.md)
 - [Validation and release notes](VALIDATION.md)
 - [Play Console descriptions and publishing guide](docs/PLAY-CONSOLE.md)
+- [Signed AAB and Google Play CI](docs/GOOGLE-PLAY-CI.md)
 - [Design system and brand assets](design/README.md)
 - [Offline visual guide](design/index.html)
 - [Import examples](examples/LEIA-ME.txt)

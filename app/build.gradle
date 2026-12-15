@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.danifaust.figurr'
-    compileSdk 35
+    compileSdk 36
     buildToolsVersion '35.0.0'
     ndkVersion '27.0.12077973'
     defaultConfig {
         applicationId 'com.danifaust.figurr'
         minSdk 28
-        targetSdk 35
+        targetSdk 36
         // Public Figurr identity; private builds used a separate application ID.
         versionCode 18
         versionName '1.0.0'
@@ -22,6 +22,7 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes { release { minifyEnabled false } }
+    bundle { language { enableSplit = false } }
     useLibrary 'android.test.runner'
     useLibrary 'android.test.base'
     testOptions { unitTests.returnDefaultValues = true }

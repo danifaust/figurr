@@ -34,9 +34,10 @@ function bindClipEditor(info){
  ruler.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const at=time(e),before=drag.selection;if(drag.kind==='seek')seek(at);else if(drag.kind==='window'){const next=StickerEditor.trim(before.start+at-drag.time,before.duration,total);update(next,next.start);}else{const next=StickerEditor.edge(drag.kind,at,before,total);update(next,drag.kind==='start'?next.start:next.end-.01);}});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])ruler.addEventListener(type,()=>{drag=null;playback.flush();});
  for(const [id,kind] of [['trim-in','start'],['trim-out','end']])$(id).addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const before=get(),at=(kind==='start'?before.start:before.end)+(e.key==='ArrowLeft'?-.1:.1);const next=StickerEditor.edge(kind,at,before,total);update(next,kind==='start'?next.start:next.end-.01);});
+ let transportState='';
  playback=ClipPlayback.create(video,{selection:get,failed:toast,changed:status=>{
   $('clip-clock').textContent=video.currentTime.toLocaleString(FigurrI18n.locale,{minimumFractionDigits:2,maximumFractionDigits:2})+' s';$('clip-playhead').style.left=StickerEditor.clamp(video.currentTime/total*100,0,100)+'%';
-  $('clip-play').innerHTML=icon(status.playing?'stop':'play')+(status.playing?(status.pending?tr(' Preparando corte…'):tr(' Pausar')):(status.error?tr(' Recarregar e reproduzir'):tr(' Ouvir e ver corte')));
+  const next=JSON.stringify([status.playing,status.pending,status.error]);if(next!==transportState){transportState=next;$('clip-play').innerHTML=icon(status.playing?'stop':'play')+(status.playing?(status.pending?tr(' Preparando corte…'):tr(' Pausar')):(status.error?tr(' Recarregar e reproduzir'):tr(' Ouvir e ver corte')));}
  }});editor.videoPlayback=playback;
  editor.playCut=()=>{video.muted=!$('edit-sound').checked||!!(editor.sticker.soundSource||editor.pendingSound);playback.play();};
  editor.markCut=kind=>{const next=StickerEditor.mark(kind,video.currentTime,get(),total);update(next);};
@@ -92,6 +93,6 @@ function bindSizeEstimate(){
  const owner=editor;editor.idleAnalysis?.stop();editor.idleAnalysis=IdleAnalysis.create({blocked:()=>editor!==owner||document.hidden||state.busy||editor.fitPreview||['running','cancelling'].includes(editor.analysis?.phase)||!!editor.pendingFit||!!(recording&&['requesting','recording','processing'].includes(recording.phase))||($('edit-media')?.tagName==='VIDEO'&&(!$('edit-media').paused||$('edit-media').seeking)),run:()=>{if(owner.needsAnalysis)refineSize();}});
 
  for(const id of ['edit-zoom','edit-x','edit-y','edit-fps','edit-quality','edit-detail','edit-bitrate','edit-sound','edit-normalize','sound-start','sound-duration'])$(id)?.addEventListener('input',renderSizeEstimate);
- const media=$('edit-media');const sample=()=>{if(!editor||media!==$('edit-media'))return;const detail=StickerSize.detail(media);if(detail!==null)editor.previewDetail=detail;renderSizeEstimate();};
+ const media=$('edit-media');const sample=()=>{if(!editor||media!==$('edit-media')||(media.tagName==='VIDEO'&&(!media.paused||media.seeking)))return;const detail=StickerSize.detail(media);if(detail!==null)editor.previewDetail=detail;renderSizeEstimate();};
  for(const event of ['loadeddata','seeked','load','pause'])media.addEventListener(event,sample);media.addEventListener('play',()=>{if(editor?.analysis?.phase==='running'){cancelSizeAnalysis();editor.idleAnalysis?.retry();}});renderSizeEstimate();
 }
