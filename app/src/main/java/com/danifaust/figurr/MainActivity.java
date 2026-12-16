@@ -127,7 +127,7 @@ public final class MainActivity extends Activity {
             try{saved=store.checkpoint();selected=work.run();}
             catch(Exception e){
                 if(saved!=null)try{store.restore(saved);}catch(Exception restore){message(UiText.t("Não foi possível restaurar a biblioteca após a falha."));}
-                if(converting&&e instanceof MediaEngine.TooLargeException){MediaEngine.TooLargeException large=(MediaEngine.TooLargeException)e;if(convertingSettings!=null)sizeHistory.record(convertingSource,convertingSettings,large.bytes);try{emit("conversionTooLarge",new JSONObject().put("packId",convertingPack).put("stickerId",convertingSticker).put("bytes",large.bytes).put("limit",500000).put("fps",large.fps).put("quality",large.quality));}catch(Exception ignored){}}
+                if(converting&&e instanceof MediaEngine.TooLargeException){MediaEngine.TooLargeException large=(MediaEngine.TooLargeException)e;if(convertingSettings!=null)sizeHistory.record(convertingSource,convertingSettings,large.bytes);try{emit("conversionTooLarge",new JSONObject().put("packId",convertingPack).put("stickerId",convertingSticker).put("bytes",large.bytes).put("limit",large.limit).put("fps",large.fps).put("quality",large.quality));}catch(Exception ignored){}}
                 else message(e.getMessage());
             }finally{try{store.prune();}catch(Exception ignored){}converting=false;convertingSettings=null;convertingSource="";cancelRequested=false;busy=false;runOnUiThread(()->{if(web!=null)web.setKeepScreenOn(busy||analyzing);});progress="";operation="";imageRendered=audioEncoded=false;sendState(selected);if(openAfterJob!=null)emit("openEditor",openAfterJob);openAfterJob=null;}
         });

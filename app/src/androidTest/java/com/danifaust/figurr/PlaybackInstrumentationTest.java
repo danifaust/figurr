@@ -134,7 +134,7 @@ public class PlaybackInstrumentationTest extends InstrumentationTestCase {
         js("document.getElementById('edit-duration').value=.6;editor.updateTrim();document.querySelector('[data-action=auto-fit]').click()");
         until("editor.analysis?.kind==='fit'&&editor.analysis?.phase==='running'",4000);assertEquals("true",js("!state.busy&&!document.getElementById('edit-fps').disabled"));
         until("Boolean(editor.fit&&editor.analysis.phase==='done')",60000);
-        assertEquals("true",js("editor.fit.bytes<=500000&&readEditor().start===31.14&&readEditor().duration===.6&&Boolean(document.querySelector('[data-action=preview-fit]'))"));
+        assertEquals("true",js("StickerSize.ANIMATED_IMAGE_LIMIT_BYTES==="+Rules.ANIMATED_IMAGE_LIMIT_BYTES+"&&editor.fit.bytes<=StickerSize.ANIMATED_IMAGE_LIMIT_BYTES&&readEditor().start===31.14&&readEditor().duration===.6&&Boolean(document.querySelector('[data-action=preview-fit]'))"));
         js("document.querySelector('[data-action=preview-fit]').click()");until("Boolean(document.querySelector('#preview-canvas')?.width===512&&document.querySelector('#preview-play')&&!document.querySelector('#preview-play').disabled)",5000);
         js("document.querySelector('[data-action=back-fit]').click()");assertEquals("true",js("readEditor().duration===.6&&!editor.fitPreview&&document.querySelector('.editor-content').scrollWidth<=document.querySelector('.editor-content').clientWidth"));
     }

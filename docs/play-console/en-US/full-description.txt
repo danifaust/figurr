@@ -4,7 +4,7 @@ CREATE AND EDIT
 • Import photos, videos, GIFs and animated WebP files.
 • Choose a video clip and adjust framing with trimming and zoom.
 • Adjust frame rate, quality and detail to meet sticker limits.
-• Use automatic fitting to prepare animations within 500 KB, then check the preview before saving.
+• Use automatic fitting to prepare animations within 512 KB, then check the preview before saving.
 
 ADD YOUR SOUND
 Choose an audio file or record your own voice. Adjust audio trimming, quality and volume. Original video audio follows the selected clip; imported audio and recordings can have their own trim.

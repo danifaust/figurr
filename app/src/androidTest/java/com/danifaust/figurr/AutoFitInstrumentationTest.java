@@ -12,12 +12,47 @@ public class AutoFitInstrumentationTest extends InstrumentationTestCase {
  public void testFitVerifiedAndSavingReusesImage()throws Exception{
   File f=new File(sandbox,"test.mp4");try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(f)){Rules.copy(in,out,2000000);}exercise(f,0,8,1,.6,false);
  }
+ public void testAnimatedImageAt512000BytesCanBeCachedSavedAndAddedWithSound() throws Exception {
+  File video=new File(sandbox,"test.mp4");
+  try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");
+      OutputStream out=new FileOutputStream(video)){
+   Rules.copy(in,out,2_000_000);
+  }
+  JSONObject item=input(video),settings=MediaEngine.defaults(item.getJSONObject("info")).put("duration",.6);
+  MediaEngine engine=new MediaEngine(store,cache);
+  byte[] original=engine.encodeForFit(item,settings,text->{});
+  // Use a valid optional RIFF chunk to exercise an exact file size with the real decoder.
+  byte[] image=Arrays.copyOf(original,512_000);
+  java.nio.ByteBuffer webp=java.nio.ByteBuffer.wrap(image).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+  webp.putInt(4,image.length-8);
+  webp.position(original.length);
+  webp.put(new byte[]{'J','U','N','K'}).putInt(image.length-original.length-8);
+  String source=item.getString("source");
+  String preview=cache.put(source,settings,image);
+  try{
+   cache.put(source,settings,new byte[512_001]);
+   fail("Oversized animation reached the fitted-image cache");
+  }catch(IOException expected){}
+  assertEquals(512_000,cache.file(preview).length());
+  String id=store.create("Isolated",true).getString("id");
+  JSONObject converted=engine.convert(id,item,settings,text->{});
+  assertEquals(512_000,converted.getLong("imageBytes"));
+  assertTrue(converted.getLong("soundBytes")>0);
+  JSONObject pack=store.pack(id);
+  engine.prepareCover(pack,converted);
+  for(int index=0;index<3;index++){
+   pack.getJSONArray("stickers").put(new JSONObject(converted.toString()).put("id",UUID.randomUUID().toString()));
+  }
+  assertEquals(0,store.issues(pack).length());
+  pack.getJSONArray("stickers").getJSONObject(0).put("imageBytes",512_001);
+  assertEquals(1,store.issues(pack).length());
+ }
  public void testCancelledSearchCannotWriteImageOrCatalog()throws Exception{
   File f=new File(sandbox,"test.mp4");try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(f)){Rules.copy(in,out,2000000);}JSONObject item=input(f);int[] n={0};try{new AutoFit(store,cache).fit(item,MediaEngine.defaults(item.getJSONObject("info")),new MediaEngine.Progress(){public void update(String t){}public void checkCancelled()throws IOException{if(++n[0]>=3)throw new InterruptedIOException();}});fail();}catch(InterruptedIOException expected){}assertEquals(0,store.packs.listFiles().length);assertEquals(0,new File(sandbox,"fitted-images").listFiles().length);
  }
  private void exercise(File f,double start,int fps,double zoom,double duration,boolean trace)throws Exception{
   JSONObject item=input(f),settings=MediaEngine.defaults(item.getJSONObject("info")).put("start",start).put("duration",duration).put("fps",fps).put("imageQuality",80).put("zoom",zoom);
-  JSONObject fit=new AutoFit(store,cache).fit(item,settings,t->{});assertTrue(fit.getLong("bytes")<=500000);JSONObject selected=fit.getJSONObject("settings");assertEquals(start,selected.getDouble("start"),.0001);assertEquals(duration,selected.getDouble("duration"),.0001);assertEquals(zoom,selected.getDouble("zoom"),.0001);assertFalse(selected.optBoolean("mute"));assertEquals(0,store.packs.listFiles().length);
+  JSONObject fit=new AutoFit(store,cache).fit(item,settings,t->{});assertTrue(fit.getLong("bytes")<=Rules.ANIMATED_IMAGE_LIMIT_BYTES);JSONObject selected=fit.getJSONObject("settings");assertEquals(start,selected.getDouble("start"),.0001);assertEquals(duration,selected.getDouble("duration"),.0001);assertEquals(zoom,selected.getDouble("zoom"),.0001);assertFalse(selected.optBoolean("mute"));assertEquals(0,store.packs.listFiles().length);
   if(trace){android.os.Bundle state=new android.os.Bundle();state.putString("fit_completed",fit.toString());getInstrumentation().sendStatus(0,state);}
   byte[] image=cache.get(item.getString("source"),selected);int[] info=NativeMedia.webpInfo(image);assertEquals(512,info[0]);assertEquals(512,info[1]);assertTrue(info[2]>=2);
   String pack=store.create("Isolated",true).getString("id");boolean[] reused={false};long began=android.os.SystemClock.elapsedRealtime();JSONObject converted=new MediaEngine(store,cache).convert(pack,item,selected,t->{if(t.equals(UiText.t("Reutilizando o ajuste já verificado…")))reused[0]=true;});assertTrue(reused[0]);assertEquals(fit.getLong("bytes"),converted.getLong("imageBytes"));assertTrue(Arrays.equals(image,Files.readAllBytes(new File(store.directory(pack),converted.getString("image")).toPath())));

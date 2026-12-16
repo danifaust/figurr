@@ -4,7 +4,7 @@ CREA Y EDITA
 • Importa fotos, vídeos, GIF y WebP animados.
 • Elige un clip de vídeo y ajusta el encuadre con corte y zoom.
 • Ajusta FPS, calidad y detalle para cumplir los límites de los stickers.
-• Usa el ajuste automático para preparar animaciones de hasta 500 KB y revisa la vista previa antes de guardar.
+• Usa el ajuste automático para preparar animaciones de hasta 512 KB y revisa la vista previa antes de guardar.
 
 AÑADE TU SONIDO
 Elige un archivo de audio o graba tu voz. Ajusta el corte, la calidad y el volumen del audio. El sonido original del vídeo sigue el clip elegido; los archivos de audio y las grabaciones pueden tener un corte independiente.

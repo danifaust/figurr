@@ -112,7 +112,7 @@ public class ImportInstrumentationTest extends InstrumentationTestCase {
         File noise=new File(sandbox,"noise.webp");Files.write(noise.toPath(),bytes);MediaEngine engine=new MediaEngine(store);JSONObject info=engine.inspect(noise,"noise.webp");String id=store.create("Grande",true).getString("id");
         JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("source",store.keepSource(noise,"noise.webp")).put("originalName","noise.webp").put("info",info);int[] attempts={0};
         try{engine.convert(id,item,MediaEngine.defaults(info).put("duration",1).put("fps",4).put("autoFps",true).put("imageQuality",90),text->{if(text.startsWith(UiText.t("Convertendo uma vez · ")))attempts[0]++;});fail("Expected an oversize warning");}
-        catch(MediaEngine.TooLargeException expected){assertTrue(expected.bytes>500000);assertEquals(4,expected.fps);assertEquals(90,expected.quality);}
+        catch(MediaEngine.TooLargeException expected){assertTrue(expected.bytes>Rules.ANIMATED_IMAGE_LIMIT_BYTES);assertEquals(Rules.ANIMATED_IMAGE_LIMIT_BYTES,expected.limit);assertEquals(4,expected.fps);assertEquals(90,expected.quality);}
         assertEquals(1,attempts[0]);assertEquals(0,store.directory(id).listFiles().length);
     }
     public void testConversionCanBeCancelledBetweenFrames()throws Exception{
@@ -157,7 +157,7 @@ public class ImportInstrumentationTest extends InstrumentationTestCase {
         MediaEngine engine=new MediaEngine(store);JSONObject info=engine.inspect(source,"synthetic.mp4");assertEquals("video",info.getString("kind"));assertTrue(info.getBoolean("hasAudio"));String id=store.create("Vídeo",true).getString("id");
         JSONObject settings=MediaEngine.defaults(info).put("start",.2).put("duration",1).put("zoom",1.4).put("panX",-20).put("fps",4).put("autoFps",true).put("audioBitrate",24);
         JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("source",store.keepSource(source,"synthetic.mp4")).put("originalName","synthetic.mp4").put("info",info);
-        int[] attempts={0};JSONObject result=engine.convert(id,item,settings,text->{if(text.startsWith(UiText.t("Convertendo uma vez · ")))attempts[0]++;});assertEquals(1,attempts[0]);assertFalse(result.getJSONObject("settings").getBoolean("autoFps"));assertTrue(result.getBoolean("animated"));assertTrue(result.getLong("imageBytes")<=500000);assertTrue(result.getLong("soundBytes")<100000);assertTrue(result.getInt("soundDurationMs")<=1000);assertEquals(4,result.getInt("fps"));
+        int[] attempts={0};JSONObject result=engine.convert(id,item,settings,text->{if(text.startsWith(UiText.t("Convertendo uma vez · ")))attempts[0]++;});assertEquals(1,attempts[0]);assertFalse(result.getJSONObject("settings").getBoolean("autoFps"));assertTrue(result.getBoolean("animated"));assertTrue(result.getLong("imageBytes")<=Rules.ANIMATED_IMAGE_LIMIT_BYTES);assertTrue(result.getLong("soundBytes")<100000);assertTrue(result.getInt("soundDurationMs")<=1000);assertEquals(4,result.getInt("fps"));
     }
     public void testProviderSoundColumnAndRestrictedFiles()throws Exception{
         Context context=getInstrumentation().getTargetContext();PackStore actual=PackStore.get(context);String id=actual.create("Teste provider",true).getString("id");

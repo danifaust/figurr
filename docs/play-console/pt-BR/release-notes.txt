@@ -1,1 +1,1 @@
-Escolha o pacote de destino antes de importar e adicione figurinhas em várias etapas ao mesmo pacote. Mova figurinhas mantendo imagem e áudio. Veja o que falta para usar o pacote no WhatsApp e encontre os controles de compressão nos ajustes avançados.
+O limite da imagem animada subiu para 512.000 bytes. A estimativa de tamanho e o ajuste automático usam o novo limite. O áudio continua com limite separado.

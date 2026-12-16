@@ -1,4 +1,4 @@
-# Figurr 1.0.1 — guia da Play Console
+# Figurr 1.0.2 — guia da Play Console
 
 Preparado em 14/12/2026. Este documento orienta o preenchimento; não representa envio para análise ou aprovação pela Google Play.
 
@@ -18,8 +18,8 @@ Nome: **Figurr**. Idioma principal sugerido: **Português (Brasil)**. Acrescente
 | Anúncios | Não contém anúncios |
 | Categoria | Arte e design, se disponível e adequada à ficha final |
 | Identificador atual | `com.danifaust.figurr` |
-| Versão preparada | `1.0.1` |
-| Código interno | `19` |
+| Versão preparada | `1.0.2` |
+| Código interno | `20` |
 | Website | `https://github.com/danifaust/figurr` |
 | E-mail de suporte | Definir o endereço público de atendimento antes de publicar; não usar o e-mail noreply do Git |
 

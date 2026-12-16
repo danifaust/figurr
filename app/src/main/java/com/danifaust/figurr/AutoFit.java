@@ -7,6 +7,8 @@ import java.util.*;
 
 /** Bounded sample search, then mandatory complete image verification. No catalog writes. */
 final class AutoFit {
+    private static final int SAMPLE_TARGET_BYTES = Rules.ANIMATED_IMAGE_LIMIT_BYTES * 94 / 100;
+
     private final PackStore store;private final FitCache cache;
     AutoFit(PackStore store,FitCache cache){this.store=store;this.cache=cache;}
     private static final class Candidate {JSONObject options;long predicted;double score;Candidate(JSONObject o,long n,double s){options=o;predicted=n;score=s;}}
@@ -33,26 +35,26 @@ final class AutoFit {
                         windows[w]=SizeProbe.inspect(bytes,length);int[] pixels=new int[512*512];refs.get(w*length).getPixels(pixels,0,512,0,0,512,512);score+=QualityScore.compare(pixels,NativeMedia.webpFrame(bytes,0))/starts.length;
                     }
                     long predicted=SizeProbe.predict(windows,total);candidates.add(new Candidate(o,predicted,score));trials.put(new JSONObject().put("detailSize",size).put("quality",quality).put("predicted",predicted).put("score",score));
-                    int next=(int)Math.round((quality+10)*Math.pow(470000.0/Math.max(1,predicted),1/.65)-10);quality=Math.max(20,Math.min(90,next));
+                    int next=(int)Math.round((quality+10)*Math.pow(SAMPLE_TARGET_BYTES/(double)Math.max(1,predicted),1/.65)-10);quality=Math.max(20,Math.min(90,next));
                 }
                 // Stop searching heavily blurred tiers once several viable choices exist.
-                if(size==256&&candidates.stream().filter(c->c.predicted<=470000).count()>=3)break;
+                if(size==256&&candidates.stream().filter(c->c.predicted<=SAMPLE_TARGET_BYTES).count()>=3)break;
             }
         }finally{for(Bitmap b:refs)b.recycle();}
         MediaEngine engine=new MediaEngine(store);Candidate chosen=null;byte[] bytes=null;int encodes=0;
         int[] rates={fps,Math.max(1,(int)Math.floor(fps*.75)),Math.max(1,fps/2),Math.max(1,fps/3),1};Set<Integer> checkedRates=new HashSet<>();
         for(int rate:rates){
-            if(!checkedRates.add(rate))continue;long target=470000;final double ratio=Math.pow(rate/(double)fps,.8);
+            if(!checkedRates.add(rate))continue;long target=SAMPLE_TARGET_BYTES;final double ratio=Math.pow(rate/(double)fps,.8);
             for(int attempt=0;attempt<3&&encodes<7;attempt++){
                 final long limit=target;Candidate base=candidates.stream().filter(c->c.predicted*ratio*1.1<=limit).max(Comparator.comparingDouble(c->c.score)).orElse(null);
                 if(base==null)break;chosen=new Candidate(new JSONObject(base.options.toString()).put("fps",rate),Math.round(base.predicted*ratio*1.1),base.score);
-                progress.checkCancelled();progress.update(UiText.t("Verificando os 500 KB no trecho completo…"));bytes=engine.encodeForFit(item,chosen.options,progress);encodes++;
+                progress.checkCancelled();progress.update(UiText.t("Verificando os 512 KB no trecho completo…"));bytes=engine.encodeForFit(item,chosen.options,progress);encodes++;
                 trials.put(new JSONObject().put("verifiedBytes",bytes.length).put("settings",chosen.options));
-                if(bytes.length<=500000)break;target=Math.min(target-1,Math.round(chosen.predicted*470000.0/bytes.length));bytes=null;
+                if(bytes.length<=Rules.ANIMATED_IMAGE_LIMIT_BYTES)break;target=Math.min(target-1,Math.round(chosen.predicted*(double)SAMPLE_TARGET_BYTES/bytes.length));bytes=null;
             }
             if(bytes!=null)break;
         }
-        if(bytes==null)throw new IOException(UiText.t("Não foi possível caber em 500 KB. Encurte o trecho e tente novamente."));progress.checkCancelled();int[] info=NativeMedia.webpInfo(bytes);if(info[0]!=512||info[1]!=512||info[2]<2)throw new IOException(UiText.t("Este trecho não gerou uma animação válida. Escolha um trecho com movimento."));
+        if(bytes==null)throw new IOException(UiText.t("Não foi possível caber em 512 KB. Encurte o trecho e tente novamente."));progress.checkCancelled();int[] info=NativeMedia.webpInfo(bytes);if(info[0]!=512||info[1]!=512||info[2]<2)throw new IOException(UiText.t("Este trecho não gerou uma animação válida. Escolha um trecho com movimento."));
         String key=cache.put(item.getString("source"),chosen.options,bytes);
         return new JSONObject().put("settings",chosen.options).put("bytes",bytes.length).put("preview",key).put("elapsedMs",android.os.SystemClock.elapsedRealtime()-began).put("trials",trials);
     }

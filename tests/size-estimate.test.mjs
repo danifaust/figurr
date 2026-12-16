@@ -1,11 +1,20 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
-const {estimate}=createRequire(import.meta.url)('../app/src/main/assets/size-estimate.js');
+const {estimate,ANIMATED_IMAGE_LIMIT_BYTES}=createRequire(import.meta.url)('../app/src/main/assets/size-estimate.js');
 const sticker={draft:true,info:{kind:'video',width:480,height:854,durationMs:47136}},options={start:0,duration:9.99,fps:12,imageQuality:50,zoom:1,panX:0,panY:0,audioBitrate:32};
 test('initial estimate is a range and needs no DOM, decoder or encoder',()=>{const e=estimate(sticker,options);assert.equal(e.image.basis,'initial');assert.ok(e.image.min<e.image.expected&&e.image.expected<e.image.max);assert.equal(e.audio,null);});
 test('fewer frames, shorter cuts and lower quality reduce expected size',()=>{const original=estimate(sticker,options).image.expected;for(const settings of [{fps:6},{duration:5},{imageQuality:35}])assert.ok(estimate(sticker,{...options,...settings}).image.expected<original);});
 test('measured FPS/quality example stays within ten percent after calibration',()=>{const sample={...options,quality:50,bytes:831194};const e=estimate(sticker,{...options,fps:6,imageQuality:35},{samples:[sample]});assert.equal(e.image.basis,'history');assert.ok(Math.abs(e.image.expected-352838)/352838<.1);assert.ok(e.image.min<352838&&e.image.max>352838);assert.equal(e.image.status,'likely-fits');});
-test('moving the cut widens uncertainty even with a reference for the original',()=>{const sample={...options,bytes:831194};const e=estimate(sticker,{...options,start:27.4,fps:6,imageQuality:35},{samples:[sample]});assert.equal(e.image.status,'uncertain');assert.ok(e.image.max>500000);});
+test('moving the cut widens uncertainty even with a reference for the original',()=>{const sample={...options,bytes:831194};const e=estimate(sticker,{...options,start:27.4,fps:6,imageQuality:35},{samples:[sample]});assert.equal(e.image.status,'uncertain');assert.ok(e.image.max>ANIMATED_IMAGE_LIMIT_BYTES);});
 test('audio has independent bounds including per-packet container overhead',()=>{const e=estimate(sticker,options,{hasSound:true});assert.ok(e.audio.min<54455&&e.audio.max>54455);assert.ok(Math.abs(e.audio.expected-54455)<2000);assert.equal(e.image.expected,estimate(sticker,options).image.expected);assert.equal(estimate(sticker,{...options,mute:true},{hasSound:true}).audio,null);});
+test('the animated WebP can use all 512,000 bytes even with separate audio',()=>{
+ const measured=bytes=>estimate(sticker,options,{samples:[{...options,bytes}],hasSound:true});
+ const atLimit=measured(512_000);
+ assert.equal(atLimit.image.status,'likely-fits');
+ assert.ok(atLimit.image.expected+atLimit.audio.expected>512_000);
+ assert.equal(measured(512_001).image.status,'likely-large');
+ const probe={model:2,settings:options,expected:511_000,min:510_000,max:513_000};
+ assert.equal(estimate(sticker,options,{probes:[probe]}).image.status,'uncertain');
+});
 test('a separate recorded sound uses its own duration and bitrate',()=>{const a=estimate(sticker,options,{hasSound:true,soundDuration:3.2}).audio,b=estimate(sticker,{...options,audioBitrate:16},{hasSound:true,soundDuration:3.2}).audio;assert.ok(a.max<estimate(sticker,options,{hasSound:true}).audio.max);assert.ok(b.expected<a.expected);});
 test('framing changes the visible area while preserving the 512-pixel canvas',()=>{assert.ok(estimate(sticker,{...options,zoom:2}).image.expected>estimate(sticker,options).image.expected);});
 test('an already converted sticker provides its actual FPS and quality as reference',()=>{const converted={...sticker,draft:false,settings:options,fps:6,quality:35,imageBytes:352838,durationMs:9990};const e=estimate(converted,{...options,fps:6,imageQuality:35});assert.equal(e.image.expected,352838);assert.equal(e.image.basis,'measured');});

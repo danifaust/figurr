@@ -8,6 +8,12 @@ import java.util.zip.*;
 public final class Rules {
     public static final long ZIP_LIMIT=100L*1024*1024, EXPANDED_LIMIT=200L*1024*1024;
     public static final int MAX_ITEMS=30, MAX_PACKS=10;
+    static final int ANIMATED_IMAGE_LIMIT_BYTES = 512_000;
+    private static final int STATIC_IMAGE_LIMIT_BYTES = 100_000;
+
+    static int imageLimitBytes(boolean animated) {
+        return animated ? ANIMATED_IMAGE_LIMIT_BYTES : STATIC_IMAGE_LIMIT_BYTES;
+    }
     public static String safeName(String name) throws IOException {
         if(name==null || !name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}") || name.contains("..")) throw new IOException(UiText.t("Nome de arquivo inválido."));
         return name;

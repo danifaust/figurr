@@ -12,8 +12,8 @@ import java.util.*;
 final class MediaEngine {
     interface Progress {void update(String text);default void planned(boolean image,boolean audio){}default void checkCancelled()throws IOException{}}
     static final class TooLargeException extends IOException {
-        final long bytes;final int fps,quality;
-        TooLargeException(long bytes,int fps,int quality){super(UiText.t("A figurinha ficou acima de 500 KB. Ajuste o FPS, o corte ou a qualidade e converta novamente."));this.bytes=bytes;this.fps=fps;this.quality=quality;}
+        final long bytes;final int limit,fps,quality;
+        TooLargeException(long bytes,int limit,int fps,int quality){super(UiText.t("A figurinha ficou acima de 512 KB. Ajuste o FPS, o corte ou a qualidade e converta novamente."));this.bytes=bytes;this.limit=limit;this.fps=fps;this.quality=quality;}
     }
     private final PackStore store;private final FitCache fitCache;
     MediaEngine(PackStore store){this(store,null);}
@@ -129,7 +129,8 @@ final class MediaEngine {
         progress.checkCancelled();checkSettings(options);String id=item.optString("id",UUID.randomUUID().toString());File src=store.source(item.getString("source"));String original=item.getString("originalName");JSONObject info=item.optJSONObject("info");if(info==null){info=inspect(src,original);item=new JSONObject(item.toString()).put("info",info);}
         boolean animated=!info.getString("kind").equals("image");if(info.getString("kind").equals("audio"))throw new IOException(UiText.t("Escolha uma imagem ou animação para associar este som."));
         int start=MediaPlan.startMs(options),duration=animated?MediaPlan.durationMs(item,options):0;if(animated&&duration<500)throw new IOException(UiText.t("O trecho selecionado deve ter pelo menos meio segundo."));
-        File reusedImage=MediaPlan.sameImage(previous,item,options)?reusableAsset(packId,previous,"image",animated?500000:100000):null;byte[] encoded=reusedImage==null?null:Files.readAllBytes(reusedImage.toPath());
+        int imageLimit = Rules.imageLimitBytes(animated);
+        File reusedImage=MediaPlan.sameImage(previous,item,options)?reusableAsset(packId,previous,"image",imageLimit):null;byte[] encoded=reusedImage==null?null:Files.readAllBytes(reusedImage.toPath());
         if(encoded!=null){int[] header=NativeMedia.webpInfo(encoded);if(header[0]!=512||header[1]!=512||(animated&&header[2]<2)){reusedImage=null;encoded=null;}}
         if(encoded==null&&animated&&fitCache!=null)encoded=fitCache.get(item.getString("source"),options);
         boolean renderImage=encoded==null;String audioKey=MediaPlan.audioKey(item,options);boolean hasAudio=!audioKey.equals("silent");File reusedSound=hasAudio&&MediaPlan.sameAudio(previous,item,options)?reusableAsset(packId,previous,"sound",1000000):null;boolean encodeAudio=hasAudio&&reusedSound==null;
@@ -139,9 +140,9 @@ final class MediaEngine {
         if(!renderImage){progress.update(reusedImage!=null?UiText.t("Reutilizando a imagem já salva…"):UiText.t("Reutilizando o ajuste já verificado…"));}
         else if(!animated){
             progress.update(UiText.t("Ajustando imagem em 512 pixels…"));Bitmap source=decodeImage(src),bitmap=frame(source,options);source.recycle();
-            try{for(int quality:new int[]{90,80,65,50,35,20}){ByteArrayOutputStream bytes=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.WEBP,quality,bytes);if(bytes.size()<=100000){encoded=bytes.toByteArray();usedQuality=quality;break;}}}finally{bitmap.recycle();}
+            try{for(int quality:new int[]{90,80,65,50,35,20}){ByteArrayOutputStream bytes=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.WEBP,quality,bytes);if(bytes.size()<=imageLimit){encoded=bytes.toByteArray();usedQuality=quality;break;}}}finally{bitmap.recycle();}
         }else encoded=encodeAnimation(src,original,info,options,start,duration,progress);
-        progress.checkCancelled();if(encoded==null)throw new IOException(UiText.t("A imagem não coube no limite. Escolha outra imagem ou ajuste o enquadramento."));if(encoded.length>(animated?500000:100000))throw new TooLargeException(encoded.length,usedFps,usedQuality);
+        progress.checkCancelled();if(encoded==null)throw new IOException(UiText.t("A imagem não coube no limite. Escolha outra imagem ou ajuste o enquadramento."));if(encoded.length>imageLimit)throw new TooLargeException(encoded.length,imageLimit,usedFps,usedQuality);
         int[] webp=NativeMedia.webpInfo(encoded);if(webp[0]!=512||webp[1]!=512)throw new IOException(UiText.t("O WebP não ficou em 512×512."));if(animated&&webp[2]<2)throw new IOException(UiText.t("Este trecho não tem movimento. Use uma imagem em um pacote estático ou escolha outro trecho."));
         progress.checkCancelled();if(reusedImage==null)Files.write(output.toPath(),encoded);
         JSONObject result=new JSONObject(item.toString()).put("id",id).put("info",info).put("draft",false).put("image",imageName).put("imageBytes",encoded.length).put("animated",animated).put("durationMs",duration).put("fps",usedFps).put("quality",usedQuality).put("settings",new JSONObject(options.toString()).put("autoFps",false));

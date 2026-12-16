@@ -11,4 +11,29 @@ test('closing cancels frames and ignores a late play rejection',async()=>{const 
 test('variable WebP delays select frames by elapsed audio time',()=>{assert.equal(frameAt([100,350,1000],.099),0);assert.equal(frameAt([100,350,1000],.1),1);assert.equal(frameAt([100,350,1000],.35),2);assert.equal(frameAt([100,350,1000],9),2);const bytes=fs.readFileSync(new URL('../examples/media/oi-anim.webp',import.meta.url)),t=timing(bytes);assert.ok(t.ends.length>1);assert.equal(t.total,1200);});
 test('truncated WebP cannot index outside the buffer',()=>{const bytes=fs.readFileSync(new URL('../examples/media/oi-anim.webp',import.meta.url));assert.throws(()=>timing(bytes.subarray(0,25)));const bad=Buffer.from(bytes);bad.writeUInt32LE(0xffffffff,16);assert.throws(()=>timing(bad));});
 
+test('playback accepts a WebP at 512,000 bytes and blocks a larger one',async()=>{
+ const source=fs.readFileSync(new URL('../examples/media/oi-anim.webp',import.meta.url));
+ const oldFetch=globalThis.fetch;
+ const errors=[];
+ class Decoder{
+  tracks={ready:Promise.resolve(),selectedTrack:{frameCount:timing(source).ends.length}};
+  async decode(){return {image:{close(){}}};}
+  close(){}
+ }
+ const canvas={getContext:()=>({clearRect(){},drawImage(){}})};
+ try{
+  for(const size of [512_000,512_002]){
+   const bytes=Buffer.alloc(size);
+   source.copy(bytes);
+   bytes.writeUInt32LE(size-8,4);
+   bytes.write('JUNK',source.length);
+   bytes.writeUInt32LE(size-source.length-8,source.length+4);
+   globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>Uint8Array.from(bytes).buffer});
+   const view=mount({canvas,url:'/local.webp',Decoder,failed:message=>errors.push(message)});
+   try{await view.ready;}finally{view.destroy();}
+   assert.deepEqual(errors,size===512_000?[]:['Prévia acima do limite.']);
+  }
+ }finally{globalThis.fetch=oldFetch;}
+});
+
 test('mount decodes one paused frame and closing releases the decoder',async()=>{const oldFetch=globalThis.fetch;const bytes=fs.readFileSync(new URL('../examples/media/oi-anim.webp',import.meta.url));let decodes=0,closes=0,framesClosed=0,draws=0;globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)});class Decoder{tracks={ready:Promise.resolve(),selectedTrack:{frameCount:timing(bytes).ends.length}};async decode(){decodes++;return {image:{close(){framesClosed++;}}};}close(){closes++;}}const canvas={getContext:()=>({clearRect(){},drawImage(){draws++;}})},audio=new Audio();try{const view=mount({canvas,url:'/local.webp',audio,duration:1.2,Decoder});await view.ready;assert.equal(audio.plays,0);assert.equal(decodes,1);assert.equal(draws,1);assert.equal(framesClosed,1);view.destroy();assert.equal(closes,1);}finally{globalThis.fetch=oldFetch;}});
