@@ -108,8 +108,8 @@ necessário criar outra chave de upload ou uma chave JSON de conta de serviço.
    e consulta a faixa interna; não envia AAB. Essa opção tem prioridade quando
    combinada com as demais.
 2. Para um novo envio, aumente `versionCode` acima do maior código já aceito na
-   Play Console. A verificação atual encontrou o código **18**; o próximo deve
-   ser pelo menos **19**, desde que não exista outro código mais recente.
+   Play Console. O Figurr 1.0.1 usou o código **19**. O Figurr 1.0.2 usa o
+   código **20**.
 3. Após os testes, execute na `main` **Publish to Google Play internal testing**
    (`publish_internal`). O CI compila, testa, assina e envia à faixa interna.
    Notas pt-BR opcionais podem ser fornecidas no formulário; por padrão são
@@ -121,8 +121,10 @@ confirmou assinatura e autenticação OIDC, além da leitura do código 18 na fa
 interna. Nenhum AAB ou nova versão foi enviado nessa verificação.
 
 Se o envio parar durante o commit, confira a faixa na Play Console antes de
-repetir. O script preserva alterações pendentes de revisão e não repete um
-commit de resultado incerto. O workflow publica apenas no teste interno.
+repetir. Na versão 1.0.1, a API rejeitou o parâmetro que preserva as mudanças
+pendentes de revisão. Nesse caso, use o AAB assinado pelo CI e publique pela
+tela **Teste interno**. Use o botão de publicação da própria versão para manter
+as demais mudanças na fila da Play Console.
 
 ## Validações e isolamento
 

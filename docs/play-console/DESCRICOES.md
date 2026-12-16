@@ -1,4 +1,4 @@
-# Figurr 1.0.1 — textos para a Play Console
+# Figurr 1.0.2 — textos para a Play Console
 
 Nome, descrição curta, descrição completa e notas prontas para copiar. Limites verificados por idioma: 30/80/4000/500 caracteres.
 
@@ -21,7 +21,7 @@ CRIE E EDITE
 • Importe fotos, vídeos, GIFs e WebP animados.
 • Escolha o trecho do vídeo e ajuste o enquadramento com corte e zoom.
 • Ajuste FPS, qualidade e detalhe para atender aos limites das figurinhas.
-• Use o ajuste automático para preparar animações de até 500 KB e confira a prévia antes de salvar.
+• Use o ajuste automático para preparar animações de até 512 KB e confira a prévia antes de salvar.
 
 DÊ SEU TOQUE AO ÁUDIO
 Adicione um arquivo de som ou grave sua própria voz. Ajuste o corte, a qualidade e o volume do áudio. O som do vídeo acompanha o trecho escolhido; arquivos e gravações podem ter corte independente.
@@ -42,10 +42,10 @@ O envio acontece dentro do WhatsApp. Animações e áudio dependem do suporte da
 Figurr é um app independente, sem afiliação ou endosso da Meta ou do WhatsApp.
 ```
 
-Notas da versão 1.0.1:
+Notas da versão 1.0.2:
 
 ```text
-Escolha o pacote de destino antes de importar e adicione figurinhas em várias etapas ao mesmo pacote. Mova figurinhas mantendo imagem e áudio. Veja o que falta para usar o pacote no WhatsApp e encontre os controles de compressão nos ajustes avançados.
+O limite da imagem animada subiu para 512.000 bytes. A estimativa de tamanho e o ajuste automático usam o novo limite. O áudio continua com limite separado.
 ```
 
 ## en-US
@@ -67,7 +67,7 @@ CREATE AND EDIT
 • Import photos, videos, GIFs and animated WebP files.
 • Choose a video clip and adjust framing with trimming and zoom.
 • Adjust frame rate, quality and detail to meet sticker limits.
-• Use automatic fitting to prepare animations within 500 KB, then check the preview before saving.
+• Use automatic fitting to prepare animations within 512 KB, then check the preview before saving.
 
 ADD YOUR SOUND
 Choose an audio file or record your own voice. Adjust audio trimming, quality and volume. Original video audio follows the selected clip; imported audio and recordings can have their own trim.
@@ -88,10 +88,10 @@ Sending happens inside WhatsApp. Animation and sound depend on support in your i
 Figurr is an independent app, not affiliated with or endorsed by Meta or WhatsApp.
 ```
 
-Notas da versão 1.0.1:
+Notas da versão 1.0.2:
 
 ```text
-Choose a destination pack before importing and add stickers to the same pack over multiple imports. Move stickers while keeping their images and audio. See what a pack needs for WhatsApp and find compression controls under Advanced settings.
+Animated images now support up to 512,000 bytes. Size estimates and automatic fitting use the new limit. Audio has its own separate limit.
 ```
 
 ## es-ES
@@ -113,7 +113,7 @@ CREA Y EDITA
 • Importa fotos, vídeos, GIF y WebP animados.
 • Elige un clip de vídeo y ajusta el encuadre con corte y zoom.
 • Ajusta FPS, calidad y detalle para cumplir los límites de los stickers.
-• Usa el ajuste automático para preparar animaciones de hasta 500 KB y revisa la vista previa antes de guardar.
+• Usa el ajuste automático para preparar animaciones de hasta 512 KB y revisa la vista previa antes de guardar.
 
 AÑADE TU SONIDO
 Elige un archivo de audio o graba tu voz. Ajusta el corte, la calidad y el volumen del audio. El sonido original del vídeo sigue el clip elegido; los archivos de audio y las grabaciones pueden tener un corte independiente.
@@ -134,8 +134,8 @@ El envío se realiza dentro de WhatsApp. La animación y el sonido dependen de l
 Figurr es una app independiente, sin afiliación ni respaldo de Meta o WhatsApp.
 ```
 
-Notas da versão 1.0.1:
+Notas da versão 1.0.2:
 
 ```text
-Elige el paquete de destino antes de importar y añade stickers al mismo paquete en varias importaciones. Mueve stickers conservando la imagen y el audio. Consulta qué falta para usar el paquete en WhatsApp y encuentra los controles de compresión en Ajustes avanzados.
+Las imágenes animadas admiten hasta 512.000 bytes. La estimación de tamaño y el ajuste automático usan el nuevo límite. El audio tiene su propio límite.
 ```

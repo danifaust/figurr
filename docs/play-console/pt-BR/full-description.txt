@@ -4,7 +4,7 @@ CRIE E EDITE
 • Importe fotos, vídeos, GIFs e WebP animados.
 • Escolha o trecho do vídeo e ajuste o enquadramento com corte e zoom.
 • Ajuste FPS, qualidade e detalhe para atender aos limites das figurinhas.
-• Use o ajuste automático para preparar animações de até 500 KB e confira a prévia antes de salvar.
+• Use o ajuste automático para preparar animações de até 512 KB e confira a prévia antes de salvar.
 
 DÊ SEU TOQUE AO ÁUDIO
 Adicione um arquivo de som ou grave sua própria voz. Ajuste o corte, a qualidade e o volume do áudio. O som do vídeo acompanha o trecho escolhido; arquivos e gravações podem ter corte independente.

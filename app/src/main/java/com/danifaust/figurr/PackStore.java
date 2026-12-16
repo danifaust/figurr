@@ -120,7 +120,7 @@ final class PackStore {
             if(s.optBoolean("draft")){errors.put(label+UiText.t("vídeo carregado, aguardando conversão. Abra o editor para ajustar e converter."));continue;}
             if(s.optBoolean("animated")!=p.optBoolean("animated"))errors.put(label+UiText.t("tipo incompatível com o pacote."));
             if(!new File(directory(p.getString("id")),s.optString("image","missing")).isFile())errors.put(label+UiText.t("imagem indisponível."));
-            if(s.optLong("imageBytes")>(p.optBoolean("animated")?500000:100000))errors.put(label+UiText.t("imagem acima do limite."));
+            if(s.optLong("imageBytes")>Rules.imageLimitBytes(p.optBoolean("animated")))errors.put(label+UiText.t("imagem acima do limite."));
             if(s.optInt("durationMs")>10000||s.optInt("soundDurationMs")>10000)errors.put(label+UiText.t("duração acima de 10 segundos."));
             if(s.optLong("soundBytes")>1000000)errors.put(label+UiText.t("áudio acima de 1 MB."));
         }

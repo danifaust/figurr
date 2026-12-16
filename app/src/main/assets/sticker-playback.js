@@ -1,4 +1,7 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.StickerPlayback=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./size-estimate.js').ANIMATED_IMAGE_LIMIT_BYTES);
+ else root.StickerPlayback=factory(root.StickerSize.ANIMATED_IMAGE_LIMIT_BYTES);
+})(typeof globalThis!=='undefined'?globalThis:this,ANIMATED_IMAGE_LIMIT_BYTES=>{
  'use strict';
  const t=text=>globalThis.FigurrI18n?globalThis.FigurrI18n.t(text):text;
  function timing(bytes){
@@ -41,7 +44,7 @@
   }
   const render=time=>{wanted=frameAt(timeline.ends,time);void pump();};
   const ready=(async()=>{
-   try{const response=await fetch(url,{signal:abort.signal});if(!response.ok)throw Error(t('Mídia indisponível.'));const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>500000)throw Error(t('Prévia acima do limite.'));timeline=timing(bytes);if(disposed)return;
+   try{const response=await fetch(url,{signal:abort.signal});if(!response.ok)throw Error(t('Mídia indisponível.'));const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>ANIMATED_IMAGE_LIMIT_BYTES)throw Error(t('Prévia acima do limite.'));timeline=timing(bytes);if(disposed)return;
     if(!Decoder){const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/webp'}));try{if(!disposed)context.drawImage(bitmap,0,0,512,512);}finally{bitmap.close();}if(timeline.ends.length>1)throw Error(t('Atualize o Android System WebView para reproduzir esta animação com áudio.'));}
     else{decoder=new Decoder({data:bytes,type:'image/webp',preferAnimation:true});await decoder.tracks.ready;if(disposed)return;if(decoder.tracks.selectedTrack.frameCount!==Math.max(1,timeline.ends.length))throw Error(t('Animação incompleta.'));await pump();if(shown<0)throw Error(t('Não foi possível decodificar esta prévia.'));}
     if(disposed)return;player=create({duration:()=>Math.max(duration,timeline.total/1000),audio,render,changed:report,failed});loaded=true;report();

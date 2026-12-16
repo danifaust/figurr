@@ -1,1 +1,1 @@
-Elige el paquete de destino antes de importar y añade stickers al mismo paquete en varias importaciones. Mueve stickers conservando la imagen y el audio. Consulta qué falta para usar el paquete en WhatsApp y encuentra los controles de compresión en Ajustes avanzados.
+Las imágenes animadas admiten hasta 512.000 bytes. La estimación de tamaño y el ajuste automático usan el nuevo límite. El audio tiene su propio límite.

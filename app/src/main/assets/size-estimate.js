@@ -1,5 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.StickerSize=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
  'use strict';
+ const ANIMATED_IMAGE_LIMIT_BYTES = 512_000;
  const number=(n,f)=>Number.isFinite(Number(n))?Number(n):f,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function options(o={}){return {start:Math.max(0,number(o.start,0)),duration:clamp(number(o.duration,5),.5,9.99),fps:clamp(number(o.fps,12),1,30),detailSize:number(o.detailSize,512),quality:clamp(number(o.imageQuality??o.quality,50),20,90),zoom:clamp(number(o.zoom,1),.5,3),panX:clamp(number(o.panX,0),-100,100),panY:clamp(number(o.panY,0),-100,100)};}
  function area(info,o){const w=Math.max(1,number(info.width,512)),h=Math.max(1,number(info.height,512)),scale=Math.min(512/w,512/h)*o.zoom,dw=w*scale,dh=h*scale,x=(512-dw)/2+o.panX*2.56,y=(512-dh)/2+o.panY*2.56;return Math.max(.005,Math.max(0,Math.min(512,x+dw)-Math.max(0,x))*Math.max(0,Math.min(512,y+dh)-Math.max(0,y))/262144);}
@@ -22,7 +23,8 @@
   let image={expected:Math.round(expected),min:Math.max(64,Math.round(expected*low)),max:Math.max(64,Math.round(expected*high)),basis};
   if(probe)image={expected:probe.expected,min:probe.min,max:probe.max,basis:probe.exact?'measured':'probe',margin:probe.margin,sampledFrames:probe.sampledFrames,totalFrames:probe.totalFrames};
   if(measured)image={expected:measured.bytes,min:measured.bytes,max:measured.bytes,basis:'measured',margin:0};
-  image.status=image.max<=500000?'likely-fits':image.min>500000?'likely-large':'uncertain';
+  image.status = image.max <= ANIMATED_IMAGE_LIMIT_BYTES ? 'likely-fits'
+   : image.min > ANIMATED_IMAGE_LIMIT_BYTES ? 'likely-large' : 'uncertain';
   let audio=null;
   if(hasSound&&!settings.mute){const duration=clamp(number(soundDuration,o.duration),.1,9.99),bitrate=clamp(number(settings.audioBitrate,32),16,64),payload=duration*bitrate*125,overhead=110+28*Math.ceil((duration*48000+312)/960);audio={expected:Math.round(payload+overhead),min:Math.round(payload*.7+overhead),max:Math.round(payload*1.35+overhead)};}
   if(audio&&!sticker.draft&&sticker.soundBytes>0&&audioSignature(sticker,sticker.settings||{})===audioKey)audio={expected:sticker.soundBytes,min:sticker.soundBytes,max:sticker.soundBytes,basis:'measured'};
@@ -40,5 +42,5 @@
    return sum/(count*255);
   }catch{return null;}
  }
- return {estimate,detail,key,audioKey:audioSignature};
+ return {estimate,detail,key,audioKey:audioSignature,ANIMATED_IMAGE_LIMIT_BYTES};
 });

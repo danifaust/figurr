@@ -1,1 +1,1 @@
-Choose a destination pack before importing and add stickers to the same pack over multiple imports. Move stickers while keeping their images and audio. See what a pack needs for WhatsApp and find compression controls under Advanced settings.
+Animated images now support up to 512,000 bytes. Size estimates and automatic fitting use the new limit. Audio has its own separate limit.
