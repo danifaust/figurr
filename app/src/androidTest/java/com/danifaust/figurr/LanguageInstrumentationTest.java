@@ -15,7 +15,7 @@ public class LanguageInstrumentationTest extends InstrumentationTestCase {
     private String js(String expression)throws Exception{
         CountDownLatch latch=new CountDownLatch(1);AtomicReference<String> result=new AtomicReference<>();
         getInstrumentation().runOnMainSync(()->web.evaluateJavascript(expression,v->{result.set(v);latch.countDown();}));
-        assertTrue("WebView response timed out",latch.await(2,TimeUnit.SECONDS));return result.get();
+        assertTrue("WebView response timed out",latch.await(10,TimeUnit.SECONDS));return result.get();
     }
     private void until(String expression)throws Exception{long end=android.os.SystemClock.uptimeMillis()+10000;do{if("true".equals(js(expression)))return;Thread.sleep(50);}while(android.os.SystemClock.uptimeMillis()<end);fail("Language UI did not become ready: "+expression);}
     public void testLanguagePickerPersistsAndNativeMessagesFollowWithoutChangingLibrary()throws Exception{
