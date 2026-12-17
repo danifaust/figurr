@@ -97,6 +97,41 @@ public class AutoFitInstrumentationTest extends InstrumentationTestCase {
   assertFalse(MediaPlan.encodingKey(settings).equals(MediaPlan.encodingKey(perScene)));
   assertEquals(MediaPlan.encodingKey(settings.put("start",.1)),MediaPlan.encodingKey(perScene.put("start",.1)));
  }
+ public void testReadyWebpPreservesOriginalAndReframesWithinLimit()throws Exception{
+  File file=new File(sandbox,"ready.webp");
+  Bitmap bitmap=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);
+  Random random=new Random(863);int[] pixels=new int[512*512];
+  long handle=NativeMedia.begin(5);
+  try{
+   for(int frame=0;frame<6;frame++){
+    for(int i=0;i<pixels.length;i++){int gray=random.nextInt(256);pixels[i]=Color.rgb(gray,gray,gray);}
+    bitmap.setPixels(pixels,0,512,0,0,512,512);
+    NativeMedia.frame(handle,bitmap,frame*250);
+   }
+   long finished=handle;handle=0;Files.write(file.toPath(),NativeMedia.finish(finished,1500));
+  }finally{bitmap.recycle();if(handle!=0)NativeMedia.abandon(handle);}
+  MediaEngine engine=new MediaEngine(store,cache);
+  JSONObject info=engine.inspect(file,"ready.webp"),settings=MediaEngine.defaults(info);
+  assertEquals(4,settings.getInt("fps"));
+  assertTrue("Source bytes: "+file.length(),file.length()<=Rules.ANIMATED_IMAGE_LIMIT_BYTES);
+  JSONObject item=new JSONObject().put("id","ready").put("info",info).put("source",store.keepSource(file,"ready.webp")).put("originalName","ready.webp");
+  String pack=store.create("Ready",true).getString("id");
+  JSONObject saved=engine.convert(pack,item,settings,text->{});store.add(pack,saved);
+  assertTrue(Arrays.equals(Files.readAllBytes(file.toPath()),Files.readAllBytes(store.asset(pack,saved.getString("image")).toPath())));
+  JSONObject probe=engine.probeSize(item,settings,text->{});
+  assertTrue(probe.getBoolean("exact"));assertEquals(file.length(),probe.getLong("expected"));
+  JSONObject framing=new JSONObject(settings.toString()).put("zoom",1.01).put("panX",4);
+  assertTrue(MediaPlan.onlyFramingChanged(saved,item,framing));
+  assertFalse(MediaPlan.onlyFramingChanged(saved,item,new JSONObject(framing.toString()).put("fps",3)));
+  byte[] attempted=engine.encodeForFit(item,framing,text->{});
+  assertTrue("Fixture must require automatic compression: "+attempted.length,attempted.length>Rules.ANIMATED_IMAGE_LIMIT_BYTES);
+  JSONObject edited=engine.convert(pack,item,framing,saved,text->{});
+  assertTrue(edited.getLong("imageBytes")<=Rules.ANIMATED_IMAGE_LIMIT_BYTES);
+  JSONObject applied=edited.getJSONObject("settings");
+  assertEquals(4,applied.getInt("fps"));
+  assertEquals(1.01,applied.getDouble("zoom"),.001);assertEquals(4,applied.getDouble("panX"),.001);
+  assertEquals(1500,edited.getInt("durationMs"));
+ }
  public void testCancelledSearchCannotWriteImageOrCatalog()throws Exception{
   File f=new File(sandbox,"test.mp4");try(InputStream in=getInstrumentation().getContext().getAssets().open("synthetic.mp4");OutputStream out=new FileOutputStream(f)){Rules.copy(in,out,2000000);}JSONObject item=input(f);int[] n={0};try{new AutoFit(store,cache).fit(item,MediaEngine.defaults(item.getJSONObject("info")),new MediaEngine.Progress(){public void update(String t){}public void checkCancelled()throws IOException{if(++n[0]>=3)throw new InterruptedIOException();}});fail();}catch(InterruptedIOException expected){}assertEquals(0,store.packs.listFiles().length);assertEquals(0,new File(sandbox,"fitted-images").listFiles().length);
  }
@@ -107,6 +142,39 @@ public class AutoFitInstrumentationTest extends InstrumentationTestCase {
   byte[] image=cache.get(item.getString("source"),selected);int[] info=NativeMedia.webpInfo(image);assertEquals(512,info[0]);assertEquals(512,info[1]);assertTrue(info[2]>=2);
   String pack=store.create("Isolated",true).getString("id");boolean[] reused={false};long began=android.os.SystemClock.elapsedRealtime();JSONObject converted=new MediaEngine(store,cache).convert(pack,item,selected,t->{if(t.equals(UiText.t("Reutilizando o ajuste já verificado…")))reused[0]=true;});assertTrue(reused[0]);assertEquals(fit.getLong("bytes"),converted.getLong("imageBytes"));assertTrue(Arrays.equals(image,Files.readAllBytes(new File(store.directory(pack),converted.getString("image")).toPath())));
   if(trace){fit.put("saveMs",android.os.SystemClock.elapsedRealtime()-began).put("soundBytes",converted.optLong("soundBytes"));Files.write(new File(getInstrumentation().getTargetContext().getCacheDir(),"autofit-validation.json").toPath(),fit.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));android.os.Bundle result=new android.os.Bundle();result.putString("autofit",fit.toString());getInstrumentation().sendStatus(0,result);}
+ }
+ public void exercisePrivateWebpImport()throws Exception{
+  File archive=new File(getInstrumentation().getTargetContext().getCacheDir(),"benchmark-import.zip");
+  assertTrue(archive.isFile());File staging=new File(sandbox,"unpack");staging.mkdirs();
+  String pack=new PackImporter(store,t->{}).archive(archive,staging).get(0);
+  JSONObject sticker=store.pack(pack).getJSONArray("stickers").getJSONObject(0);
+  JSONObject settings=sticker.getJSONObject("settings");
+  File source=store.source(sticker.getString("source"));
+  File saved=store.asset(pack,sticker.getString("image"));
+  assertTrue(Arrays.equals(Files.readAllBytes(source.toPath()),Files.readAllBytes(saved.toPath())));
+  MediaEngine engine=new MediaEngine(store,cache);
+  JSONObject legacy=new JSONObject(settings.toString()).put("fps",12);
+  byte[] legacyInitial=engine.encodeForFit(sticker,legacy,t->{});
+  JSONObject framing=new JSONObject(settings.toString()).put("zoom",1.10).put("panX",-4).put("panY",4);
+  byte[] legacyReframed=engine.encodeForFit(sticker,new JSONObject(framing.toString()).put("fps",12),t->{});
+  byte[] newReframed=engine.encodeForFit(sticker,framing,t->{});
+  JSONObject edited=engine.convert(pack,sticker,framing,sticker,t->{});
+  JSONObject applied=edited.getJSONObject("settings");
+  long original=sticker.getLong("imageBytes"),result=edited.getLong("imageBytes");
+  assertTrue(result<=Rules.ANIMATED_IMAGE_LIMIT_BYTES);assertEquals(settings.getInt("fps"),applied.getInt("fps"));
+  assertEquals(sticker.getString("sound"),edited.getString("sound"));assertEquals(sticker.getLong("soundBytes"),edited.getLong("soundBytes"));
+  int[] before=NativeMedia.webpInfo(Files.readAllBytes(saved.toPath())),after=NativeMedia.webpInfo(Files.readAllBytes(new File(store.directory(pack),edited.getString("image")).toPath()));
+  assertEquals(before[3],after[3]);
+  android.os.Bundle report=new android.os.Bundle();
+  report.putLong("original_bytes",original);report.putInt("original_frames",before[2]);report.putInt("original_duration_ms",before[3]);
+  report.putLong("legacy_import_bytes",legacyInitial.length);report.putLong("legacy_reframed_bytes",legacyReframed.length);
+  report.putLong("new_reframed_before_fit_bytes",newReframed.length);report.putLong("new_saved_bytes",result);
+  report.putInt("output_frames",after[2]);report.putInt("fps",applied.getInt("fps"));report.putInt("quality",applied.getInt("imageQuality"));report.putInt("detail",applied.getInt("detailSize"));report.putLong("audio_bytes",edited.getLong("soundBytes"));
+  for(int[] profile:new int[][]{{512,20},{512,30},{448,25},{384,25}}){
+   byte[] candidate=engine.encodeForFit(sticker,new JSONObject(framing.toString()).put("detailSize",profile[0]).put("imageQuality",profile[1]),t->{});
+   report.putLong("candidate_"+profile[0]+"_q"+profile[1],candidate.length);
+  }
+  getInstrumentation().sendStatus(0,report);
  }
  public void exercisePrivateQuick()throws Exception{
   File file=new File(getInstrumentation().getTargetContext().getCacheDir(),"benchmark-input.mp4");

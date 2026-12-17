@@ -1,6 +1,6 @@
 # Figurr — Android
 
-App local em português, inglês e espanhol para criar, importar, editar e organizar pacotes pela integração oficial do WhatsApp. Android 9+ (API 28); arm64-v8a e x86_64. Versão 1.0.3, com distribuição de teste interno pela Play Store. Não há servidor, Baileys, QR ou pareamento no APK.
+App local em português, inglês e espanhol para criar, importar, editar e organizar pacotes pela integração oficial do WhatsApp. Android 9+ (API 28); arm64-v8a e x86_64. Versão 1.0.4, com distribuição de teste interno pela Play Store. Não há servidor, Baileys, QR ou pareamento no APK.
 
 Identidade Figurr: púrpura, Manrope e um F dentro de uma superfície dobrada. [Guia visual offline](../design/index.html), [regras de uso e arquivos](../design/README.md) e [tokens](../design/tokens.json). Nome, ícone adaptativo, abertura e telas usam o mesmo sistema. O identificador público é `com.danifaust.figurr`. Ele cria uma instalação separada do protótipo privado; exporte os pacotes do app antigo e importe-os no Figurr para transferir a biblioteca. A marca não depende de áudio ou de um recurso específico. App gratuito, sem anúncios.
 
@@ -79,6 +79,10 @@ Arraste a imagem dentro do quadro para posicionar. Use dois dedos para zoom ou o
 O som do próprio vídeo usa o mesmo início e duração do corte. Arquivo de áudio escolhido ou voz gravada usa início/duração independentes na aba **Áudio**. **Ouvir corte do áudio** reproduz essa seleção; os controles do arquivo original continuam identificados como prévia completa. O áudio exportado acompanha as regras de corte, não a posição em que a prévia foi pausada.
 
 ## Tamanho e ajuste automático
+
+Um WebP já pronto, em 512×512 e dentro dos limites do pacote, preserva os bytes e os tempos dos quadros na importação quando os ajustes visuais são os padrão. O editor usa a quantidade de quadros e a duração do WebP para sugerir o FPS inicial, limitado à faixa disponível nos controles. Se apenas o enquadramento de uma figurinha salva for alterado e a nova codificação exceder os 512.000 bytes, o ajuste automático é executado ao salvar. O áudio e o corte permanecem associados aos ajustes escolhidos. Se a estimativa sugerir reduzir o detalhe, a busca também verifica a resolução selecionada em qualidade mínima no FPS solicitado, comparando a qualidade visual de ambos os resultados checados.
+
+Em um teste local de reenquadramento com WebP pronto de 5 s e 40 quadros, a importação preservou os 492.214 bytes originais. Com zoom de 110% e deslocamento de −4/+4, a versão anterior codificava 574.024 bytes. A busca revisada salvou 495.004 bytes, com os 40 quadros, 512×512 pixels e o áudio de 27.531 bytes preservado.
 
 O vídeo abre primeiro como rascunho. Depois de uma pausa de 1,4 segundo nos ajustes, a análise mede pequenas amostras com o encoder de produção e mede o áudio separadamente. Não há botão Refinar estimativa. Os controles continuam disponíveis; editar os valores cancela a análise anterior e agenda os novos. Reproduzir o vídeo adia a análise para evitar disputar o decoder com o player. Ela também para ao sair do app ou fechar o editor. Uma falha não inicia tentativas repetidas sem mudar os ajustes ou retomar o app.
 

@@ -229,18 +229,39 @@ final class AutoFit {
                 JSONObject options = new JSONObject(candidate.options.toString()).put("fps", fps);
                 byte[] bytes = measure(item, options, progress, engine, trials);
                 if (accepted(bytes, samples.duration)) {
-                    return compareModes(item, progress, engine, fps, samples, candidates, trials,
+                    Verified verified=compareModes(item, progress, engine, fps, samples, candidates, trials,
                             attempted, rateFactor, candidate, new Verified(options, bytes));
+                    if(fps==requestedFps)verified=verifyOriginalDetail(item,settings,progress,engine,samples,trials,attempted,verified);
+                    return verified;
                 }
                 if (bytes.length > LIMIT) target = Math.min(target, Math.round(candidate.predicted * rateFactor * SAMPLE_TARGET / bytes.length));
             }
             for (int detail : fps == requestedFps ? new int[]{320, 256, 128} : new int[]{128}) {
                 JSONObject small = profile(settings, detail, 20, false, null).put("fps", fps);
                 byte[] bytes = measure(item, small, progress, engine, trials);
-                if (accepted(bytes, samples.duration)) return new Verified(small, bytes);
+                if (accepted(bytes, samples.duration)) {
+                    Verified verified=new Verified(small,bytes);
+                    return fps==requestedFps?verifyOriginalDetail(item,settings,progress,engine,samples,trials,attempted,verified):verified;
+                }
             }
         }
         throw new IOException(UiText.t("Não foi possível criar uma animação em 512 KB. Escolha um trecho menor ou com mais movimento."));
+    }
+
+    private Verified verifyOriginalDetail(JSONObject item,JSONObject settings,MediaEngine.Progress progress,
+                                          MediaEngine engine,Samples samples,JSONArray trials,Set<Candidate> attempted,
+                                          Verified fitted)throws Exception {
+        int detail=settings.optInt("detailSize",512);
+        if(fitted.options.optInt("detailSize")>=detail)return fitted;
+        JSONObject original=profile(settings,detail,20,false,null);
+        String key=MediaPlan.encodingKey(original);
+        for(Candidate candidate:attempted)if(MediaPlan.encodingKey(candidate.options).equals(key))return fitted;
+        // Small samples may overestimate a detailed animation. Verify its lowest quality
+        // at the requested frame rate before accepting unnecessary downscaling.
+        byte[] bytes=measure(item,original,progress,engine,trials);
+        if(!accepted(bytes,samples.duration))return fitted;
+        double full=scoreVerified(bytes,samples,progress),reduced=scoreVerified(fitted.bytes,samples,progress);
+        return full>=reduced-.001?new Verified(original,bytes):fitted;
     }
 
     private Verified compareModes(JSONObject item, MediaEngine.Progress progress, MediaEngine engine, int fps,
