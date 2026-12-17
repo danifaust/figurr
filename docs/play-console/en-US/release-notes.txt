@@ -1,1 +1,1 @@
-Animated images now support up to 512,000 bytes. Size estimates and automatic fitting use the new limit. Audio has its own separate limit.
+New art editor with text, drawing, eraser, animated stamps, background removal and outlines. Automatic video import, fitting that prioritizes frame rate and compares quality by scene, improved editing controls and a higher-contrast dark mode.

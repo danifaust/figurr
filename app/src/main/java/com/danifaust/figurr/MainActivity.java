@@ -5,6 +5,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.content.*;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -25,6 +26,8 @@ public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final int PICK=100,EXPORT=101,ADD=102,MICROPHONE=103;
     private WebView web;
+    private FrameLayout safeArea;
+    private volatile String themeChoice="system",themeMode="light";
     private VoiceRecorder voice;
     private String voiceToken="",voiceDraft="";
     private boolean visible=false;
@@ -35,6 +38,12 @@ public final class MainActivity extends Activity {
     private JSONObject convertingSettings;
     private String convertingSource="";
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private volatile String artPreviewToken="";
+    private volatile ArtPreview artPreview;
+    private static final class ArtPreview {
+        final String token;final byte[] png;
+        ArtPreview(String token,byte[] png){this.token=token;this.png=png;}
+    }
     private volatile boolean busy=false,converting=false,cancelRequested=false;
     private JSONObject openAfterJob;
     private String convertingPack="",convertingSticker="";
@@ -54,6 +63,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);UiText.configure(this);
+        themeChoice=getPreferences(MODE_PRIVATE).getString("appearance","system");
         if(state!=null){
             pickMode=state.getString("pickMode","");
             targetPack=state.getString("targetPack","");
@@ -64,10 +74,9 @@ public final class MainActivity extends Activity {
         try{store=PackStore.get(this);}catch(Exception e){new AlertDialog.Builder(this).setMessage(UiText.t("Não foi possível abrir a biblioteca local.")).setPositiveButton(UiText.t("Fechar"),(d,w)->finish()).show();return;}
         try{fitCache=new FitCache(getCacheDir());}catch(IOException failure){message(failure.getMessage());finish();return;}
         sizeHistory=new SizeHistory(getSharedPreferences("size-estimates",MODE_PRIVATE));
-        getWindow().setStatusBarColor(getColor(R.color.figurr_background));getWindow().setNavigationBarColor(getColor(R.color.figurr_background));
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
-        FrameLayout safeArea=new FrameLayout(this);safeArea.setBackgroundColor(getColor(R.color.figurr_background));
-        web=new WebView(this);web.setBackgroundColor(getColor(R.color.figurr_background));
+        safeArea=new FrameLayout(this);
+        web=new WebView(this);
         safeArea.addView(web,new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT));
         // Padding on WebView itself does not move the HTML viewport (or fixed UI).
         // Resize its native parent, then zero handled insets to avoid double spacing.
@@ -83,8 +92,7 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets().consumeDisplayCutout();
         });
         setContentView(safeArea);safeArea.requestApplyInsets();
-        if(Build.VERSION.SDK_INT>=30){WindowInsetsController controller=getWindow().getInsetsController();if(controller!=null)controller.setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);}
-        else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        updateAppearance(getResources().getConfiguration());
         voice=new VoiceRecorder(this);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setDomStorageEnabled(false);settings.setMediaPlaybackRequiresUserGesture(true);
         CookieManager.getInstance().setAcceptCookie(false);
@@ -96,6 +104,38 @@ public final class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view,String url){ready=true;sendState(null);handleIncoming(getIntent());setIntent(new Intent());restoreEditorOnce();}
         });
         web.loadUrl("https://"+HOST+"/");
+    }
+    private void updateAppearance(Configuration configuration){
+        boolean dark=themeChoice.equals("dark")||themeChoice.equals("system")
+                &&(configuration.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        themeMode=dark?"dark":"light";
+        int color=dark?0xff171120:getColor(R.color.figurr_background);
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        if(safeArea!=null)safeArea.setBackgroundColor(color);
+        if(web!=null)web.setBackgroundColor(color);
+        updateSystemBarIcons();
+        if(ready&&web!=null)web.evaluateJavascript("window.SetAppTheme("+JSONObject.quote(themeMode)+","+JSONObject.quote(themeChoice)+")",null);
+    }
+    private void updateSystemBarIcons(){
+        boolean dark=themeMode.equals("dark");
+        View decor=getWindow().getDecorView();
+        // On Android 11–14, the attached window still uses the decor appearance flags.
+        if(Build.VERSION.SDK_INT>=35){
+            WindowInsetsController controller=decor.getWindowInsetsController();
+            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null)controller.setSystemBarsAppearance(dark?0:mask,mask);
+        }else{
+            int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(dark?decor.getSystemUiVisibility()&~mask:decor.getSystemUiVisibility()|mask);
+        }
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus)updateSystemBarIcons();
+    }
+    @Override public void onConfigurationChanged(Configuration configuration){
+        super.onConfigurationChanged(configuration);updateAppearance(configuration);
     }
     private final class Bridge {
         @JavascriptInterface public void post(String value){if(value==null||value.length()>65536)return;runOnUiThread(()->{try{action(new JSONObject(value));}catch(Exception e){message(e.getMessage());}});}
@@ -140,11 +180,31 @@ public final class MainActivity extends Activity {
     private void progress(String value){progress=value;sendState(null);}
     private void action(JSONObject a)throws Exception{
         String type=a.getString("action");
+        if(type.equals("openPrivacyPolicy")){
+            String language=UiText.language();
+            String path=language.equals("pt")?"":language+"/";
+            Uri policy=Uri.parse("https://danifaust.github.io/figurr/"+path);
+            try{startActivity(new Intent(Intent.ACTION_VIEW,policy).addCategory(Intent.CATEGORY_BROWSABLE));}
+            catch(ActivityNotFoundException failure){message(UiText.t("Não foi possível abrir a política de privacidade."));}
+            return;
+        }
+        if(type.equals("setTheme")){
+            String requested=a.getString("theme");
+            if(Arrays.asList("system","light","dark").contains(requested)){
+                themeChoice=requested;
+                getPreferences(MODE_PRIVATE).edit().putString("appearance",themeChoice).apply();
+                updateAppearance(getResources().getConfiguration());
+            }
+            return;
+        }
         if(type.equals("setLanguage")){if(busy||voice!=null&&voice.isRecording()){message(UiText.t("Aguarde a operação atual."));return;}UiText.choose(this,a.getString("language"),true);web.evaluateJavascript("window.SetAppLanguage("+JSONObject.quote(UiText.language())+","+JSONObject.quote(UiText.choice())+")",null);sendState(null);return;}
         if(type.equals("init")){sendState(null);return;}
+        if(type.equals("artPreview")){requestArtPreview(a);return;}
+        if(type.equals("cancelArtPreview")){artPreviewToken="";artPreview=null;return;}
         if(type.equals("cancelSizeAnalysis")){if(a.optString("token").equals(analysisToken))analysisCancelled=true;return;}
         if(type.equals("cancelConversion")){if(busy&&converting){cancelRequested=true;progress=UiText.t("Cancelando a conversão…");sendState(null);}return;}
         if(type.equals("cancelRecording")){cancelRecording(a.optString("token"));return;}
+        if(type.equals("discardStamp")){String id=a.getString("asset");worker.execute(()->{try{store.discardStamp(id);}catch(IOException ignored){}});return;}
         if(type.equals("discardPending")){dropPending(a.optString("source"));return;}
         if(type.equals("discardImport")){worker.execute(()->discardImport(a.optString("id")));return;}
         if(type.equals("stopRecording")){if(a.optString("token").equals(voiceToken)&&voice!=null)voice.stop();return;}
@@ -161,6 +221,13 @@ public final class MainActivity extends Activity {
             case "rename":job(()->{JSONObject p=store.pack(a.getString("id"));p.put("name",a.getString("name")).put("author",a.optString("author",UiText.t("Você")));store.save(p);return p.getString("id");});break;
             case "removePack":job(()->{store.remove(a.getString("id"));return "";});break;
             case "import":if(!pickerOpen){pickMode=a.getString("mode");targetPack=a.optString("packId","");targetSticker=a.optString("stickerId","");pick();}break;
+            case "useStickerStamp":job(()->{
+                JSONObject sticker=store.sticker(a.getString("fromPack"),a.getString("fromSticker"));
+                if(sticker.optBoolean("draft"))throw new IOException(UiText.t("Salve a figurinha antes de usá-la como carimbo."));
+                File image=store.asset(a.getString("fromPack"),sticker.getString("image"));
+                stageStamp(image,image.getName(),a.getString("packId"),a.getString("stickerId"));
+                return null;
+            });break;
             case "confirmImport":job(()->confirmImport(a));break;
             case "grid":job(()->{String source=a.getString("source");PackImporter.Source s=pending.get(source);if(s==null)throw new IOException(UiText.t("Escolha a imagem da grade novamente."));String id=new PackImporter(store,this::progress).grid(s,a.optString("packId",""),a);dropPending(source);getSharedPreferences("import-destinations",MODE_PRIVATE).edit().putString("static",id).apply();emit("gridImported",new JSONObject().put("source",source));message(UiText.t("Grade importada. Revise o pacote antes de adicionar ao WhatsApp."));return id;});break;
             case "edit":converting=false;operation="metadata";imageRendered=audioEncoded=false;convertingPack=a.getString("packId");convertingSticker=a.getString("stickerId");job(()->{
@@ -168,10 +235,13 @@ public final class MainActivity extends Activity {
                 if(a.has("pendingSound")){PackImporter.Source sound=pending.get(a.getString("pendingSound"));if(sound==null)throw new IOException(UiText.t("Escolha o som novamente."));item.put("soundSource",store.keepSource(sound.file,sound.name)).put("soundName",sound.name);}
                 JSONArray emojis=a.optJSONArray("emojis");if(emojis==null||emojis.length()<1)emojis=new JSONArray().put("😀");if(emojis.length()>3)throw new IOException(UiText.t("Use até três emojis por figurinha."));item.put("emojis",emojis).put("label",PackStore.text(a.optString("label"),item.getString("originalName")));
                 convertingSource=item.getString("source");convertingSettings=new JSONObject(a.getJSONObject("settings").toString());
-                MediaEngine engine=new MediaEngine(store,fitCache);JSONObject converted=engine.convert(id,item,convertingSettings,previous,conversionProgress);conversionProgress.checkCancelled();store.replace(id,converted);if(!converted.getString("image").equals(previous.optString("image"))&&store.pack(id).optString("coverSticker").equals(item.getString("id")))engine.cover(id,converted);
+                MediaEngine engine=new MediaEngine(store,fitCache);
+                boolean automatic=a.optBoolean("automatic")&&previous.optBoolean("draft");
+                if(automatic)convertingSettings=engine.automaticSettings(item,convertingSettings,conversionProgress);
+                JSONObject converted=engine.convert(id,item,convertingSettings,previous,conversionProgress);conversionProgress.checkCancelled();store.keepStamps(convertingSettings);store.replace(id,converted);if(!converted.getString("image").equals(previous.optString("image"))&&store.pack(id).optString("coverSticker").equals(item.getString("id")))engine.cover(id,converted);
                 conversionProgress.checkCancelled();if(a.has("pendingSound"))dropPending(a.optString("pendingSound"));
                 if(!converted.getString("image").equals(previous.optString("image")))sizeHistory.record(convertingSource,converted.getJSONObject("settings"),converted.getLong("imageBytes"));
-                emit("conversionDone",new JSONObject().put("packId",id).put("stickerId",item.getString("id")).put("imageBytes",converted.getLong("imageBytes")).put("soundBytes",converted.optLong("soundBytes")).put("imageRendered",imageRendered).put("audioEncoded",audioEncoded));
+                emit("conversionDone",new JSONObject().put("packId",id).put("stickerId",item.getString("id")).put("imageBytes",converted.getLong("imageBytes")).put("soundBytes",converted.optLong("soundBytes")).put("imageRendered",imageRendered||automatic).put("audioEncoded",audioEncoded));
                 return id;
             });break;
             case "renameSticker":job(()->{String id=a.getString("packId"),stickerId=a.getString("stickerId");String label=store.renameSticker(id,stickerId,a.getString("label"));emit("stickerRenamed",new JSONObject().put("packId",id).put("stickerId",stickerId).put("label",label));return id;});break;
@@ -188,6 +258,24 @@ public final class MainActivity extends Activity {
             case "whatsapp":addToWhatsApp(a.getString("id"),a.optString("package","com.whatsapp"));break;
             default:throw new IOException(UiText.t("Operação desconhecida."));
         }
+    }
+    private void requestArtPreview(JSONObject request)throws Exception{
+        String token=request.getString("token");Rules.safeName(token);
+        artPreviewToken=token;
+        String pack=request.getString("packId"),sticker=request.getString("stickerId");
+        JSONObject settings=request.getJSONObject("settings");int time=request.getInt("time");boolean renderLayers=request.optBoolean("renderLayers");
+        worker.execute(()->{
+            if(!token.equals(artPreviewToken))return;
+            try{
+                JSONObject item=store.sticker(pack,sticker);
+                byte[] png=new MediaEngine(store).artPreview(item,settings,time,renderLayers);
+                if(!token.equals(artPreviewToken))return;
+                artPreview=new ArtPreview(token,png);
+                emit("artPreview",new JSONObject().put("token",token).put("ready",true));
+            }catch(Exception failure){
+                if(token.equals(artPreviewToken))try{emit("artPreview",new JSONObject().put("token",token).put("ready",false));}catch(JSONException ignored){}
+            }
+        });
     }
     private void analyzeSize(JSONObject request)throws Exception{
         String token=request.getString("token");Rules.safeName(token);final boolean fit=request.optString("action").equals("autoFit");
@@ -255,7 +343,7 @@ public final class MainActivity extends Activity {
     private void pick(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         if(pickMode.equals("files")){intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*","audio/*"});}
-        else if(pickMode.equals("grid")||pickMode.equals("coverImage"))intent.setType("image/*");
+        else if(pickMode.equals("grid")||pickMode.equals("coverImage")||pickMode.equals("stamp"))intent.setType("image/*");
         else if(pickMode.equals("sound"))intent.setType("audio/*");
         else intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/octet-stream","application/x-zip-compressed"});
         pickerOpen=true;
@@ -295,6 +383,9 @@ public final class MainActivity extends Activity {
             PackImporter.Source source=sources.get(0);JSONObject info=new MediaEngine(store).inspect(source.file,source.name);if(!info.getString("kind").equals("image"))throw new IOException(UiText.t("Use uma imagem estática para a grade."));
             String key=UUID.randomUUID().toString();pending.put(key,source);retained=true;emit("gridReady",new JSONObject().put("source",key).put("name",source.name).put("width",info.getInt("width")).put("height",info.getInt("height")).put("packId",pack).put("url","https://"+HOST+"/pending/"+key));return null;
         }
+        if(mode.equals("stamp")){
+            PackImporter.Source source=sources.get(0);stageStamp(source.file,source.name,pack,sticker);return null;
+        }
         if(mode.equals("sound")){
             PackImporter.Source source=sources.get(0);JSONObject info=new MediaEngine(store).inspect(source.file,source.name);if(!info.getString("kind").equals("audio")&&!info.optBoolean("hasAudio"))throw new IOException(UiText.t("Este arquivo não contém áudio."));String key=UUID.randomUUID().toString();pending.put(key,source);retained=true;emit("soundReady",new JSONObject().put("source",key).put("name",source.name).put("durationMs",info.getLong("durationMs")).put("stickerId",sticker));return pack;
         }
@@ -306,6 +397,13 @@ public final class MainActivity extends Activity {
         retained=true;
         return null;
         }finally{if(!retained)for(PackImporter.Source source:sources)source.file.delete();}
+    }
+    private void stageStamp(File file,String name,String pack,String sticker)throws Exception{
+        store.sticker(pack,sticker);
+        JSONObject info=Composition.inspectStamp(store,file,name);
+        String id=store.stageStamp(file,name);
+        emit("stampReady",new JSONObject().put("asset",id).put("packId",pack).put("stickerId",sticker)
+                .put("animated",info.getString("kind").equals("animation")));
     }
     private void prepareImport(PackImporter.Selection selection,String preferredPack)throws Exception{
         if(importBatch!=null)discardImport(importBatch.id);
@@ -391,15 +489,21 @@ public final class MainActivity extends Activity {
     @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);if(ready)handleIncoming(intent);else setIntent(intent);}
     private void navigateBack(){if(web!=null){web.evaluateJavascript("window.AppBack()",null);}else finish();}
     @Override public void onBackPressed(){navigateBack();}
-    @Override protected void onDestroy(){cancelRequested=true;analysisCancelled=true;if(voice!=null)voice.cancel();ready=false;worker.execute(()->{if(importBatch!=null)discardImport(importBatch.id);for(String key:pending.keySet())dropPending(key);});worker.shutdown();if(web!=null){web.removeJavascriptInterface("Android");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){artPreviewToken="";artPreview=null;cancelRequested=true;analysisCancelled=true;if(voice!=null)voice.cancel();ready=false;worker.execute(()->{if(importBatch!=null)discardImport(importBatch.id);for(String key:pending.keySet())dropPending(key);});worker.shutdown();if(web!=null){web.removeJavascriptInterface("Android");web.destroy();web=null;}super.onDestroy();}
     private WebResourceResponse resource(WebResourceRequest request){
         try{
             Uri uri=request.getUrl();if(!HOST.equals(uri.getHost()))return blocked();List<String> path=uri.getPathSegments();
-            if(path.isEmpty()||path.size()==1){String name=path.isEmpty()?"index.html":path.get(0);if(name.equals("locale.js")){String script="window.FigurrLocale="+JSONObject.quote(UiText.language())+";window.FigurrLanguageChoice="+JSONObject.quote(UiText.choice())+";";return new WebResourceResponse("text/javascript","UTF-8",new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));}if(!Arrays.asList("index.html","app.js","ai-prompt.js","editor-math.js","size-estimate.js","idle-analysis.js","clip-playback.js","sticker-playback.js","editor-ui.js","import-ui.js","style.css","i18n.js","i18n-data.js","tokens.css","figurr-icon.svg","manrope-variable.ttf","licenses.txt").contains(name))return blocked();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":name.endsWith(".ttf")?"font/ttf":name.endsWith(".txt")?"text/plain":"text/html","UTF-8",getAssets().open(name));}
+            if(path.isEmpty()||path.size()==1){String name=path.isEmpty()?"index.html":path.get(0);if(name.equals("locale.js")){String script="window.FigurrLocale="+JSONObject.quote(UiText.language())+";window.FigurrLanguageChoice="+JSONObject.quote(UiText.choice())+";document.documentElement.dataset.theme="+JSONObject.quote(themeMode)+";window.FigurrThemeChoice="+JSONObject.quote(themeChoice)+";";return new WebResourceResponse("text/javascript","UTF-8",new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));}if(!Arrays.asList("index.html","app.js","ai-prompt.js","editor-math.js","size-estimate.js","idle-analysis.js","clip-playback.js","sticker-playback.js","editor-ui.js","composition-ui.js","import-ui.js","style.css","i18n.js","i18n-data.js","tokens.css","figurr-icon.svg","manrope-variable.ttf","licenses.txt").contains(name))return blocked();return new WebResourceResponse(name.endsWith(".js")?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".svg")?"image/svg+xml":name.endsWith(".ttf")?"font/ttf":name.endsWith(".txt")?"text/plain":"text/html","UTF-8",getAssets().open(name));}
+            if(path.size()==2&&path.get(0).equals("art-preview")){
+                ArtPreview ready=artPreview;
+                if(ready==null||!ready.token.equals(path.get(1)))return blocked();
+                return new WebResourceResponse("image/png",null,new ByteArrayInputStream(ready.png));
+            }
             File file;String name;
             if(path.size()==3&&path.get(0).equals("asset")){file=store.asset(path.get(1),path.get(2));name=path.get(2);}
             else if(path.size()==2&&path.get(0).equals("fit")){file=fitCache.file(path.get(1));name="preview.webp";}
             else if(path.size()==2&&path.get(0).equals("source")){file=store.source(path.get(1));name=path.get(1);}
+            else if(path.size()==2&&path.get(0).equals("stamp")){file=store.stampFile(path.get(1));name=path.get(1);}
             else if(path.size()==2&&path.get(0).equals("pending")&&pending.containsKey(path.get(1))){PackImporter.Source source=pending.get(path.get(1));file=source.file;name=source.name;}
             else return blocked();
             String mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(Rules.extension(name));if(name.endsWith(".opus"))mime="audio/ogg";if(mime==null)mime="application/octet-stream";

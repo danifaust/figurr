@@ -1,1 +1,1 @@
-O limite da imagem animada subiu para 512.000 bytes. A estimativa de tamanho e o ajuste automático usam o novo limite. O áudio continua com limite separado.
+Novo editor de arte com texto, desenho, borracha, carimbos animados, recorte de fundo e contornos. Importação automática de vídeos, ajuste que prioriza manter o FPS e compara a qualidade por cena, novos controles de edição e modo escuro com contraste melhorado.

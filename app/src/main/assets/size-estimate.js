@@ -5,7 +5,19 @@
  function options(o={}){return {start:Math.max(0,number(o.start,0)),duration:clamp(number(o.duration,5),.5,9.99),fps:clamp(number(o.fps,12),1,30),detailSize:number(o.detailSize,512),quality:clamp(number(o.imageQuality??o.quality,50),20,90),zoom:clamp(number(o.zoom,1),.5,3),panX:clamp(number(o.panX,0),-100,100),panY:clamp(number(o.panY,0),-100,100)};}
  function area(info,o){const w=Math.max(1,number(info.width,512)),h=Math.max(1,number(info.height,512)),scale=Math.min(512/w,512/h)*o.zoom,dw=w*scale,dh=h*scale,x=(512-dw)/2+o.panX*2.56,y=(512-dh)/2+o.panY*2.56;return Math.max(.005,Math.max(0,Math.min(512,x+dw)-Math.max(0,x))*Math.max(0,Math.min(512,y+dh)-Math.max(0,y))/262144);}
  const frames=o=>Math.max(2,Math.ceil(o.duration*o.fps));
- function key(settings){const o=options(settings);return [Math.round(o.start*1000),Math.round(o.duration*1000),o.fps,o.quality,o.zoom.toFixed(4),o.panX.toFixed(3),o.panY.toFixed(3),o.detailSize].join('|');}
+ function compositionKey(settings){
+  const c=settings?.composition;if(!c)return '';
+  const marks=c.cutout?.marks||[],guided=marks.some(m=>m.kind==='keep')&&marks.some(m=>m.kind==='remove');
+  if(!(c.layers?.length||c.strokes?.length||c.background||c.outline||guided))return '';
+  if(guided||!c.cutout)return JSON.stringify(c);
+  const active={...c};delete active.cutout;return JSON.stringify(active);
+ }
+ function sceneKey(settings){
+  const plan=settings?.sceneQuality;if(!plan)return '';
+  const o=options(settings);
+  return plan.startMs===Math.round(o.start*1000)&&plan.durationMs===Math.round(o.duration*1000)&&Array.isArray(plan.changes)?JSON.stringify(plan.changes):'';
+ }
+ function key(settings){const o=options(settings);return [Math.round(o.start*1000),Math.round(o.duration*1000),o.fps,o.quality,o.zoom.toFixed(4),o.panX.toFixed(3),o.panY.toFixed(3),o.detailSize,compositionKey(settings),settings?.compact?'compact':'',sceneKey(settings)].join('|');}
  function audioSignature(sticker,o,pending){if(o.mute)return 'silent';const external=!!(sticker.soundSource||pending);return JSON.stringify([pending?.source||sticker.soundSource||sticker.source,Math.round((external?o.soundStart||0:o.start||0)*1000),Math.round(Math.min(9.99,external?o.soundDuration||10:o.duration||5)*1000),o.audioBitrate||32,o.normalize!==false]);}
 
  function estimate(sticker,settings={},{samples=[],probes=[],audioKey='',detail=.1,hasSound=false,soundDuration}={}){
@@ -15,9 +27,9 @@
   const measured=refs.find(ref=>ref.bytes>0&&key(ref)===key(settings));
   const probe=[...probes].reverse().find(p=>p?.model===2&&p.expected>0&&key(p.settings)===key(settings));
   let best,score=Infinity;
-  for(const ref of refs){if(!(ref.bytes>0))continue;const r=options(ref),distance=Math.abs(o.start-r.start)/Math.max(1,r.duration)+Math.abs(Math.log(frames(o)/frames(r)))+.03*Math.abs(o.quality-r.quality)+Math.abs(o.zoom-r.zoom)+Math.hypot(o.panX-r.panX,o.panY-r.panY)/100;if(distance<score){best={ref,r};score=distance;}}
+  for(const ref of refs){if(!(ref.bytes>0))continue;const r=options(ref),distance=(compositionKey(ref)===compositionKey(settings)&&sceneKey(ref)===sceneKey(settings)&&!!ref.compact===!!settings.compact?0:3)+Math.abs(o.start-r.start)/Math.max(1,r.duration)+Math.abs(Math.log(frames(o)/frames(r)))+.03*Math.abs(o.quality-r.quality)+Math.abs(o.zoom-r.zoom)+Math.hypot(o.panX-r.panX,o.panY-r.panY)/100;if(distance<score){best={ref,r};score=distance;}}
   let expected,low,high,basis;
-  if(best){const {ref,r}=best;expected=ref.bytes*frames(o)/frames(r)*Math.pow((o.quality+10)/(r.quality+10),.55)*Math.pow(area(info,o)/area(info,r),.85);const similar=Math.abs(o.start-r.start)<.5&&Math.abs(o.zoom-r.zoom)<.15&&Math.hypot(o.panX-r.panX,o.panY-r.panY)<10&&Math.abs(o.duration-r.duration)<2;
+  if(best){const {ref,r}=best;expected=ref.bytes*frames(o)/frames(r)*Math.pow((o.quality+10)/(r.quality+10),.55)*Math.pow(area(info,o)/area(info,r),.85);const similar=compositionKey(ref)===compositionKey(settings)&&sceneKey(ref)===sceneKey(settings)&&!!ref.compact===!!settings.compact&&Math.abs(o.start-r.start)<.5&&Math.abs(o.zoom-r.zoom)<.15&&Math.hypot(o.panX-r.panX,o.panY-r.panY)<10&&Math.abs(o.duration-r.duration)<2;
    low=similar?.72:.4;high=similar?1.32:2.1;basis='history';
   }else{const edge=clamp(number(detail,.1),0,1),bpp=(info.kind==='video'?.04:.015)+1.6*edge*edge+.12*edge;expected=42+frames(o)*(32+262144*area(info,o)*bpp*Math.pow((o.quality+10)/60,.65));low=.4;high=2.8;basis='initial';}
   let image={expected:Math.round(expected),min:Math.max(64,Math.round(expected*low)),max:Math.max(64,Math.round(expected*high)),basis};
@@ -42,5 +54,5 @@
    return sum/(count*255);
   }catch{return null;}
  }
- return {estimate,detail,key,audioKey:audioSignature,ANIMATED_IMAGE_LIMIT_BYTES};
+ return {estimate,detail,key,sceneKey,audioKey:audioSignature,ANIMATED_IMAGE_LIMIT_BYTES};
 });

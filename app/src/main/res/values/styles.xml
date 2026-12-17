@@ -4,8 +4,8 @@
     <item name="android:colorAccent">@color/figurr_primary</item>
     <item name="android:statusBarColor">@color/figurr_background</item>
     <item name="android:navigationBarColor">@color/figurr_background</item>
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
   </style>
   <style name="Theme.Figurr" parent="Base.Theme.Figurr"/>
 </resources>

@@ -224,3 +224,15 @@ intended. No new release was submitted to validate access.
 
 The effective resources, exact provider condition, IAM principal and repository
 variables are recorded in [the CI guide](docs/GOOGLE-PLAY-CI.md).
+
+## 1.0.3 editor and automatic fitting
+
+Local validation on 16 December 2026 passed 57 JavaScript tests, 16 JVM tests,
+54 Android instrumentation tests, lint and release bundle compilation. The
+scene-quality test exercises fixed and adaptive profiles with the real WebP
+encoder and checks that estimates and cache keys follow the effective scene plan.
+On the previously supplied video, the 9.99-second automatic import produced a
+447,226-byte 512 × 512 WebP at the requested 12 FPS, with 448 px internal detail
+and quality 20. The initial encode was 831,194 bytes. Audio retains its separate
+limit. The benchmark used the fixed-quality profile for this clip.
+The user confirmed the updated editor test build worked on their Android device.

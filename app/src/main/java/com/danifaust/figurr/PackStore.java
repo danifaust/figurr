@@ -11,10 +11,15 @@ import java.util.*;
 final class PackStore {
     private static PackStore instance;
     final File root,sources,packs;
+    private final File stampDrafts;
     private final AtomicFile database;
     private JSONObject catalog;
-    static synchronized PackStore get(Context context) throws Exception {if(instance==null)instance=new PackStore(context.getFilesDir());return instance;}
-    PackStore(File files) throws Exception {
+    static synchronized PackStore get(Context context) throws Exception {if(instance==null)instance=new PackStore(context.getFilesDir(),new File(context.getCacheDir(),"stamp-drafts"));return instance;}
+    PackStore(File files) throws Exception {this(files,new File(files,"stamp-drafts"));}
+    private PackStore(File files,File stampDrafts) throws Exception {
+        this.stampDrafts=stampDrafts;
+        File[] abandoned=stampDrafts.listFiles();
+        if(abandoned!=null)for(File f:abandoned)if(f.isFile()&&f.lastModified()<System.currentTimeMillis()-3*86400000L)f.delete();
         root=new File(files,"library");sources=new File(root,"sources");packs=new File(root,"packs");sources.mkdirs();packs.mkdirs();database=new AtomicFile(new File(root,"library.json"));
         if(database.getBaseFile().exists())catalog=new JSONObject(new String(database.readFully(),StandardCharsets.UTF_8));
         else catalog=new JSONObject().put("schema",1).put("packs",new JSONArray());
@@ -25,7 +30,7 @@ final class PackStore {
     synchronized void prune()throws Exception{
         Set<String> retained=new HashSet<>();JSONArray all=catalog.getJSONArray("packs");
         for(int i=0;i<all.length();i++){JSONObject p=all.getJSONObject(i);File dir=directory(p.getString("id"));if(p.has("cover"))retained.add(new File(dir,p.getString("cover")).getCanonicalPath());JSONArray items=p.getJSONArray("stickers");
-            for(int j=0;j<items.length();j++){JSONObject s=items.getJSONObject(j);for(String key:new String[]{"image","sound"})if(s.has(key))retained.add(new File(dir,s.getString(key)).getCanonicalPath());for(String key:new String[]{"source","soundSource"})if(s.has(key))retained.add(source(s.getString(key)).getCanonicalPath());}
+            for(int j=0;j<items.length();j++){JSONObject s=items.getJSONObject(j);for(String key:new String[]{"image","sound"})if(s.has(key))retained.add(new File(dir,s.getString(key)).getCanonicalPath());for(String key:new String[]{"source","soundSource"})if(s.has(key))retained.add(source(s.getString(key)).getCanonicalPath());for(String stamp:Composition.assets(s.optJSONObject("settings")))retained.add(source(stamp).getCanonicalPath());}
         }
         pruneFiles(packs,retained);pruneFiles(sources,retained);
     }
@@ -113,6 +118,31 @@ final class PackStore {
         for(int i=0;i<a.length();i++){JSONObject s=a.getJSONObject(i);allowed|=filename.equals(s.optString("image"))||filename.equals(s.optString("sound"));}
         if(!allowed)throw new FileNotFoundException(UiText.t("Arquivo não pertence ao pacote."));File file=Rules.inside(directory(id),filename);if(!file.isFile())throw new FileNotFoundException();return file;
     }
+    static void checkStampName(String name)throws IOException{
+        if(!name.matches("[0-9a-f-]{36}\\.(png|jpe?g|webp|gif|bmp|heic|heif|avif)"))
+            throw new IOException(UiText.t("Escolha uma imagem, figurinha WebP ou GIF de até 8 MB."));
+    }
+    private File stampDraft(String id)throws IOException{checkStampName(id);return Rules.inside(stampDrafts,id);}
+    String stageStamp(File original,String name)throws Exception{
+        String id=UUID.randomUUID()+"."+Rules.extension(name);
+        if(!stampDrafts.exists()&&!stampDrafts.mkdirs())throw new IOException(UiText.t("Não foi possível gravar o carimbo."));
+        File draft=stampDraft(id);
+        try{Files.copy(original.toPath(),draft.toPath());return id;}
+        catch(Exception failure){draft.delete();throw failure;}
+    }
+    File stampFile(String id)throws IOException{
+        File draft=stampDraft(id),saved=source(id);
+        if(saved.isFile())return saved;
+        if(draft.isFile())return draft;
+        throw new IOException(UiText.t("Escolha o carimbo novamente."));
+    }
+    void keepStamps(JSONObject settings)throws Exception{
+        for(String id:Composition.assets(settings)){
+            File dest=source(id);
+            if(!dest.isFile())Files.copy(stampFile(id).toPath(),dest.toPath());
+        }
+    }
+    void discardStamp(String id)throws IOException{stampDraft(id).delete();}
     String keepSource(File original,String name)throws Exception{String ext=Rules.extension(name);if(!ext.matches("[a-z0-9]{1,8}"))ext="bin";String filename=UUID.randomUUID()+"."+ext;Files.copy(original.toPath(),source(filename).toPath());return filename;}
     synchronized JSONArray issues(JSONObject p)throws Exception{
         JSONArray errors=new JSONArray(),a=p.getJSONArray("stickers");if(a.length()<3)errors.put(UiText.t("Adicione pelo menos três figurinhas para levar ao WhatsApp."));if(a.length()>30)errors.put(UiText.t("O máximo é 30 figurinhas por pacote."));

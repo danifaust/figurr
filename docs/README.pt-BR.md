@@ -1,10 +1,10 @@
 # Figurr — Android
 
-App local em português, inglês e espanhol para criar, importar, editar e organizar pacotes pela integração oficial do WhatsApp. Android 9+ (API 28); arm64-v8a e x86_64. Versão 1.0.0, APK de desenvolvimento, assinado localmente, fora da Play Store. Não há servidor, Baileys, QR ou pareamento no APK.
+App local em português, inglês e espanhol para criar, importar, editar e organizar pacotes pela integração oficial do WhatsApp. Android 9+ (API 28); arm64-v8a e x86_64. Versão 1.0.3, com distribuição de teste interno pela Play Store. Não há servidor, Baileys, QR ou pareamento no APK.
 
 Identidade Figurr: púrpura, Manrope e um F dentro de uma superfície dobrada. [Guia visual offline](../design/index.html), [regras de uso e arquivos](../design/README.md) e [tokens](../design/tokens.json). Nome, ícone adaptativo, abertura e telas usam o mesmo sistema. O identificador público é `com.danifaust.figurr`. Ele cria uma instalação separada do protótipo privado; exporte os pacotes do app antigo e importe-os no Figurr para transferir a biblioteca. A marca não depende de áudio ou de um recurso específico. App gratuito, sem anúncios.
 
-O cabeçalho exibe apenas a marca, sem a frase do canto superior direito. O idioma segue o Android, com português como alternativa para idiomas não suportados. Para escolher manualmente, use **Sobre → Idioma do aplicativo**. Não altera o idioma do WhatsApp nem os nomes e arquivos dos pacotes existentes. [Detalhes de localização](../LOCALIZATION.md).
+O cabeçalho exibe apenas a marca, sem a frase do canto superior direito. O idioma segue o Android, com português como alternativa para idiomas não suportados. Para escolher manualmente, use **Sobre → Idioma do aplicativo**. Em **Sobre → Aparência**, escolha o tema do dispositivo, claro ou escuro. Não altera o idioma do WhatsApp nem os nomes e arquivos dos pacotes existentes. [Detalhes de localização](../LOCALIZATION.md).
 
 O código próprio está disponível sob a [Licença Figurr de Uso Não Comercial e Distribuição Gratuita](../LICENSE), nos mesmos termos do Rapid Gym. [Tradução pt-BR](../LICENSE.pt-BR). Componentes de terceiros mantêm suas próprias licenças.
 
@@ -12,12 +12,24 @@ O código próprio está disponível sob a [Licença Figurr de Uso Não Comercia
 
 1. Instale o APK no Android. Abra **Figurr**.
 2. Toque em **Importar** e escolha ZIP, arquivos avulsos ou imagem em grade. No compartilhamento do gerenciador de arquivos, escolha este app como destino.
-3. Vídeos são carregados como rascunhos, com uma prévia do original, sem codificar WebP nem áudio ou testar FPS. Ao importar um vídeo avulso, o editor abre para você escolher corte/FPS/qualidade antes de tocar em **Converter e salvar**. Revise as figurinhas. Em **Editar**, as abas **Imagem**, **Áudio** e **Detalhes** separam enquadramento/corte/FPS, som e organização. Na aba Áudio, escolha um arquivo ou use **Gravar minha voz**. Salve para converter e confira em **Ver e ouvir**.
+3. Vídeos são carregados como rascunhos, com uma prévia do original, sem codificar WebP nem áudio ou testar FPS. Ao importar um vídeo avulso, **Criar automaticamente** usa até os primeiros 10 segundos e ajusta a qualidade para o limite de 512.000 bytes. **Editar corte e ajustes** abre os controles manuais. Na aba Imagem, **Desfazer** reverte o último ajuste de enquadramento, corte ou qualidade. Revise as figurinhas. Em **Editar**, as abas **Imagem**, **Arte**, **Áudio** e **Detalhes** separam enquadramento/corte/FPS, edição visual, som e organização. Na aba Áudio, escolha um arquivo ou use **Gravar minha voz**. Salve para converter e confira em **Ver e ouvir**.
 4. Mantenha pelo menos três figurinhas do mesmo tipo no pacote. Escolha capa, nome, autor, emojis e ordem.
 5. Toque em **Adicionar ao WhatsApp**, escolha WhatsApp ou Business e confirme no aplicativo. Envie pelo seletor de figurinhas do WhatsApp. Na integração oficial, o som toca quando a pessoa toca na figurinha.
 6. Exporte o ZIP para guardar uma cópia e compartilhar o pacote. A desinstalação remove a biblioteca interna.
 
 Sons oficiais exigem WhatsApp Android **2.26.48.10 ou superior**. O usuário confirmou animação e áudio funcionando no WhatsApp em 11/12/2026. A validação realizada está em [VALIDATION.md](../VALIDATION.md).
+
+## Editar texto, desenho e transparência
+
+Na aba **Arte**, selecione **Texto** e toque no ponto da imagem onde quer escrever. **Opções** abre os controles da ferramenta, mantendo a imagem e a reprodução do trecho na tela. Arraste textos e carimbos no quadro para reposicioná-los ou selecione uma camada para ajustar tamanho, rotação, opacidade e ordem. Use **Desenhar** para traçar com pincel sólido, marca-texto ou neon. A **Borracha** pode apagar rabiscos ou abrir áreas transparentes na imagem de base. **Fundo** remove uma cor escolhida no quadro, com tolerância ajustável, e funciona melhor em fundos uniformes.
+
+Em **Carimbo**, escolha uma imagem, GIF ou figurinha da biblioteca. Em figurinhas animadas, GIFs e WebP animados se repetem ao longo do trecho; em figurinhas estáticas, é usado o primeiro quadro. **Desfazer** e **Refazer** funcionam durante a edição. Ao salvar, as camadas ficam disponíveis para editar novamente na biblioteca local. O ZIP compartilhável inclui a figurinha renderizada.
+
+Em figurinhas animadas, escolha **Definir intervalo no trecho** na camada de texto ou carimbo para ajustar a entrada e a saída. Arraste a barra de quadros para conferir o intervalo. Em **Fundo → Recorte guiado**, marque partes do assunto com **Manter** e cores do fundo com **Remover**. Confira o resultado em outros quadros antes de salvar vídeos. Use **Contorno da silhueta** para realçar a borda do recorte ou de uma imagem que já tem transparência.
+
+### Tamanho na importação rápida
+
+Em um ensaio local com o vídeo de exemplo, o WebP padrão de 9,99 s teve 831.194 bytes. O ajuste automático gerou 447.226 bytes com os 12 FPS solicitados, qualidade 20 e detalhe interno de 448 px. A saída permaneceu em 512 × 512, com o áudio fora dessa conta. O perfil de qualidade fixa foi escolhido nesse trecho. O ajuste compara perfis WebP de qualidade fixa e por cena e verifica o trecho completo antes de salvar. A busca prioriza preservar os FPS escolhidos, inclusive quando precisa ajustar a compressão ou o detalhe interno. A qualidade por cena usa diferenças de movimento e detalhe das amostras e só é usada quando o perfil comparado é adequado.
 
 ## Salvar sem reconverter o que não mudou
 
