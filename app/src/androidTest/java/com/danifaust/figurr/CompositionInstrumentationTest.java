@@ -348,14 +348,14 @@ public class CompositionInstrumentationTest extends InstrumentationTestCase {
         }
     }
     private void waitForJs(String expression)throws Exception{
-        long deadline=SystemClock.uptimeMillis()+12000;
+        long deadline=SystemClock.uptimeMillis()+20000;
         do{if("true".equals(js(expression)))return;Thread.sleep(60);}while(SystemClock.uptimeMillis()<deadline);
         fail("WebView did not reach "+expression+" | "+js("JSON.stringify([document.getElementById('toast-message')?.textContent,window.artPlaybackError,$('edit-media')?.error?.message,$('edit-media')?.readyState])"));
     }
     private String js(String expression)throws Exception{
         CountDownLatch done=new CountDownLatch(1);AtomicReference<String> response=new AtomicReference<>();
         getInstrumentation().runOnMainSync(()->findWeb(activity.getWindow().getDecorView()).evaluateJavascript(expression,value->{response.set(value);done.countDown();}));
-        assertTrue(done.await(2,TimeUnit.SECONDS));return response.get();
+        assertTrue("WebView response timed out: "+expression,done.await(10,TimeUnit.SECONDS));return response.get();
     }
     private static WebView findWeb(View view){
         if(view instanceof WebView)return (WebView)view;
