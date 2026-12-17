@@ -1,4 +1,4 @@
-# Figurr 1.0.3 — textos para a Play Console
+# Figurr 1.0.4 — textos para a Play Console
 
 Nome, descrição curta, descrição completa e notas prontas para copiar. Limites verificados por idioma: 30/80/4000/500 caracteres.
 
@@ -42,10 +42,10 @@ O envio acontece dentro do WhatsApp. Animações e áudio dependem do suporte da
 Figurr é um app independente, sem afiliação ou endosso da Meta ou do WhatsApp.
 ```
 
-Notas da versão 1.0.3:
+Notas da versão 1.0.4:
 
 ```text
-Novo editor de arte com texto, desenho, borracha, carimbos animados, recorte de fundo e contornos. Importação automática de vídeos, ajuste que prioriza manter o FPS e compara a qualidade por cena, novos controles de edição e modo escuro com contraste melhorado.
+WebPs compatíveis são importados sem recompressão. O Figurr considera os FPS originais e ajusta automaticamente a compressão ao reenquadrar, priorizando preservar o detalhe e o limite de 512 KB.
 ```
 
 ## en-US
@@ -88,10 +88,10 @@ Sending happens inside WhatsApp. Animation and sound depend on support in your i
 Figurr is an independent app, not affiliated with or endorsed by Meta or WhatsApp.
 ```
 
-Notas da versão 1.0.3:
+Notas da versão 1.0.4:
 
 ```text
-New art editor with text, drawing, eraser, animated stamps, background removal and outlines. Automatic video import, fitting that prioritizes frame rate and compares quality by scene, improved editing controls and a higher-contrast dark mode.
+Compatible WebP files are imported without recompression. Figurr uses the source frame rate and automatically fits reframing edits within 512 KB, prioritizing visual detail.
 ```
 
 ## es-ES
@@ -134,8 +134,8 @@ El envío se realiza dentro de WhatsApp. La animación y el sonido dependen de l
 Figurr es una app independiente, sin afiliación ni respaldo de Meta o WhatsApp.
 ```
 
-Notas da versão 1.0.3:
+Notas da versão 1.0.4:
 
 ```text
-Nuevo editor de arte con texto, dibujo, borrador, sellos animados, eliminación de fondo y contornos. Importación automática de vídeos, ajuste que prioriza los FPS y compara la calidad por escena, mejores controles de edición y modo oscuro con mayor contraste.
+Los WebP compatibles se importan sin recomprimir. Figurr considera los FPS originales y ajusta automáticamente la compresión al reencuadrar, priorizando el detalle y el límite de 512 KB.
 ```

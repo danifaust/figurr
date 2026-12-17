@@ -1,1 +1,1 @@
-Novo editor de arte com texto, desenho, borracha, carimbos animados, recorte de fundo e contornos. Importação automática de vídeos, ajuste que prioriza manter o FPS e compara a qualidade por cena, novos controles de edição e modo escuro com contraste melhorado.
+WebPs compatíveis são importados sem recompressão. O Figurr considera os FPS originais e ajusta automaticamente a compressão ao reenquadrar, priorizando preservar o detalhe e o limite de 512 KB.

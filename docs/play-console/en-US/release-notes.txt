@@ -1,1 +1,1 @@
-New art editor with text, drawing, eraser, animated stamps, background removal and outlines. Automatic video import, fitting that prioritizes frame rate and compares quality by scene, improved editing controls and a higher-contrast dark mode.
+Compatible WebP files are imported without recompression. Figurr uses the source frame rate and automatically fits reframing edits within 512 KB, prioritizing visual detail.

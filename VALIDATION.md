@@ -236,3 +236,13 @@ On the previously supplied video, the 9.99-second automatic import produced a
 and quality 20. The initial encode was 831,194 bytes. Audio retains its separate
 limit. The benchmark used the fixed-quality profile for this clip.
 The user confirmed the updated editor test build worked on their Android device.
+
+## 1.0.4 WebP import and reframing
+
+55 Android instrumentation tests, 57 JavaScript tests, 16 JVM tests, lint and
+release bundle compilation passed locally. A real imported WebP of 492,214
+bytes, 40 frames and 5 s was preserved byte-for-byte. With 110% zoom and
+pan −4/+4, the previous encoder produced 574,024 bytes. The revised fitting
+algorithm verified 495,004 bytes at 512 × 512, 8 FPS and quality 20, preserving
+the 40 frames, duration and existing 27,531-byte audio. The user confirmed the
+correction on the Android QA build. The private original is excluded from Git.

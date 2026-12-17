@@ -24,7 +24,7 @@ final class MediaEngine {
             if(source.length()>20L*1024*1024)throw new IOException(UiText.t("Use um WebP de até 20 MB."));
             int[] a=NativeMedia.webpInfo(Files.readAllBytes(source.toPath()));
             if(a[0]<1||a[1]<1||a[0]>4096||a[1]>4096||a[2]>600||(a[2]>1&&(a[0]>2048||a[1]>2048)))throw new IOException(UiText.t("WebP inválido ou grande demais. Animações devem ter até 2048 pixels e 600 quadros."));
-            return info.put("kind",a[2]>1?"animation":"image").put("width",a[0]).put("height",a[1]).put("durationMs",a[2]>1?a[3]:0);
+            return info.put("kind",a[2]>1?"animation":"image").put("width",a[0]).put("height",a[1]).put("durationMs",a[2]>1?a[3]:0).put("frameCount",a[2]);
         }
         if(ext.equals("gif")){
             Movie movie=Movie.decodeFile(source.getPath());if(movie==null||movie.width()>2048||movie.height()>2048)throw new IOException(UiText.t("GIF inválido ou maior que 2048 pixels."));
@@ -43,7 +43,11 @@ final class MediaEngine {
         }finally{m.release();}
     }
     private static long parse(String value){try{return Long.parseLong(value);}catch(Exception e){return 0;}}
-    static JSONObject defaults(JSONObject info)throws Exception{return new JSONObject().put("start",0).put("duration",Math.min(10,Math.max(.5,info.optDouble("durationMs",0)/1000))).put("zoom",1).put("panX",0).put("panY",0).put("fps",12).put("autoFps",false).put("imageQuality",50).put("detailSize",512).put("audioBitrate",32).put("normalize",true).put("soundStart",0).put("soundDuration",10);}
+    static int sourceFps(JSONObject info){
+        int frames=info.optInt("frameCount"),duration=info.optInt("durationMs");
+        return frames>1&&duration>0?Math.max(1,Math.min(30,(int)Math.round(frames*1000.0/duration))):12;
+    }
+    static JSONObject defaults(JSONObject info)throws Exception{return new JSONObject().put("start",0).put("duration",Math.min(10,Math.max(.5,info.optDouble("durationMs",0)/1000))).put("zoom",1).put("panX",0).put("panY",0).put("fps",sourceFps(info)).put("autoFps",false).put("imageQuality",50).put("detailSize",512).put("audioBitrate",32).put("normalize",true).put("soundStart",0).put("soundDuration",10);}
     static void checkSettings(JSONObject o)throws Exception{
         double start=o.optDouble("start",0),duration=o.optDouble("duration",5),zoom=o.optDouble("zoom",1),x=o.optDouble("panX",0),y=o.optDouble("panY",0);int fps=o.optInt("fps",12),bitrate=o.optInt("audioBitrate",32),quality=o.optInt("imageQuality",50);
         if(!Double.isFinite(start)||start<0||start>2147483||!Double.isFinite(duration)||duration<.5||duration>10||!Double.isFinite(zoom)||zoom<.5||zoom>3||!Double.isFinite(x)||Math.abs(x)>100||!Double.isFinite(y)||Math.abs(y)>100||fps<1||fps>30||bitrate<16||bitrate>64||quality<20||quality>90)throw new IOException(UiText.t("Confira o corte (0,5 a 10 s), zoom, FPS e taxa do áudio."));
@@ -116,9 +120,22 @@ final class MediaEngine {
         }
         return new AutoFit(store,fitCache).fit(item,options,progress,first.length).getJSONObject("settings");
     }
+    // Ready WebP files retain their original encoded frames and timing until a visual edit is requested.
+    private byte[] originalWebp(File source,String name,JSONObject info,JSONObject options)throws Exception{
+        if(!Rules.extension(name).equals("webp")||info.optInt("width")!=512||info.optInt("height")!=512)return null;
+        boolean animated=info.optString("kind").equals("animation");
+        int duration=info.optInt("durationMs");
+        if(source.length()>Rules.imageLimitBytes(animated)||source.length()==0||animated&&(duration<500||duration>9990))return null;
+        if(!MediaPlan.encodingKey(options).equals(MediaPlan.encodingKey(defaults(info))))return null;
+        byte[] data=Files.readAllBytes(source.toPath());
+        int[] header=NativeMedia.webpInfo(data);
+        return header[0]==512&&header[1]==512&&(animated?header[2]>1&&header[3]==duration:header[2]==1)?data:null;
+    }
     byte[] encodeForFit(JSONObject item,JSONObject options,Progress progress)throws Exception{
         checkSettings(options);File src=store.source(item.getString("source"));JSONObject info=item.getJSONObject("info");int start=(int)Math.round(options.optDouble("start",0)*1000),duration=(int)Math.min(9990,Math.round(options.optDouble("duration",5)*1000));duration=Math.min(duration,info.getInt("durationMs")-start);
-        if(duration<500)throw new IOException(UiText.t("O trecho deve ter pelo menos 0,5 s."));return encodeAnimation(src,item.getString("originalName"),info,options,start,duration,progress);
+        if(duration<500)throw new IOException(UiText.t("O trecho deve ter pelo menos 0,5 s."));
+        byte[] unchanged=originalWebp(src,item.getString("originalName"),info,options);
+        return unchanged!=null?unchanged:encodeAnimation(src,item.getString("originalName"),info,options,start,duration,progress);
     }
     private byte[] encodeAnimation(File src,String original,JSONObject info,JSONObject options,int start,int duration,Progress progress)throws Exception{
         int fps=options.optInt("fps",12),quality=options.optInt("imageQuality",50);
@@ -145,6 +162,8 @@ final class MediaEngine {
         int start=(int)Math.round(options.optDouble("start")*1000),duration=(int)Math.min(9990,Math.round(options.optDouble("duration")*1000));duration=Math.min(duration,info.getInt("durationMs")-start);
         if(duration<500||info.getString("kind").equals("image"))throw new IOException(UiText.t("Escolha uma animação e um trecho de pelo menos 0,5 s."));
         int fps=options.optInt("fps",12),quality=options.optInt("imageQuality",50),total=Math.max(2,(int)Math.ceil(duration*fps/1000.0));
+        byte[] unchanged=originalWebp(src,name,info,options);
+        if(unchanged!=null){int frames=NativeMedia.webpInfo(unchanged)[2];return new JSONObject().put("model",2).put("settings",new JSONObject(options.toString())).put("expected",unchanged.length).put("min",unchanged.length).put("max",unchanged.length).put("margin",0).put("exact",true).put("sampledFrames",frames).put("totalFrames",frames).put("elapsedMs",SystemClock.elapsedRealtime()-began);}
         boolean exact=total<=32;int length=exact?total:Math.min(8,Math.max(4,(int)Math.round(fps*.5))),count=exact?1:5;
         int[] starts=SizeProbe.starts(total,length,count);SizeProbe.Window[] windows=new SizeProbe.Window[count];
         try(Composition composition=composition(src,name,info,options,false)){
@@ -199,6 +218,10 @@ final class MediaEngine {
         File reusedImage=MediaPlan.sameImage(previous,item,options)?reusableAsset(packId,previous,"image",imageLimit):null;byte[] encoded=reusedImage==null?null:Files.readAllBytes(reusedImage.toPath());
         if(encoded!=null){int[] header=NativeMedia.webpInfo(encoded);if(header[0]!=512||header[1]!=512||(animated&&header[2]<2)){reusedImage=null;encoded=null;}}
         if(encoded==null&&animated&&fitCache!=null)encoded=fitCache.get(item.getString("source"),options);
+        if(encoded==null){
+            encoded=originalWebp(src,original,info,options);
+            if(encoded!=null)NativeMedia.webpFrame(encoded,animated?duration-1:0);
+        }
         boolean renderImage=encoded==null;String audioKey=MediaPlan.audioKey(item,options);boolean hasAudio=!audioKey.equals("silent");File reusedSound=hasAudio&&MediaPlan.sameAudio(previous,item,options)?reusableAsset(packId,previous,"sound",1000000):null;boolean encodeAudio=hasAudio&&reusedSound==null;
         progress.planned(renderImage,encodeAudio);progress.checkCancelled();
         int usedFps=reusedImage!=null?previous.optInt("fps"):animated?options.optInt("fps",12):0,usedQuality=reusedImage!=null?previous.optInt("quality"):options.optInt("imageQuality",50);
@@ -212,6 +235,12 @@ final class MediaEngine {
             }
             try{for(int quality:new int[]{90,80,65,50,35,20}){ByteArrayOutputStream bytes=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.WEBP,quality,bytes);if(bytes.size()<=imageLimit){encoded=bytes.toByteArray();usedQuality=quality;break;}}}finally{bitmap.recycle();}
         }else encoded=encodeAnimation(src,original,info,options,start,duration,progress);
+        if(animated&&encoded!=null&&encoded.length>imageLimit&&fitCache!=null&&MediaPlan.onlyFramingChanged(previous,item,options)){
+            JSONObject fit=new AutoFit(store,fitCache).fit(item,options,progress,encoded.length);
+            options=fit.getJSONObject("settings");
+            encoded=fitCache.get(item.getString("source"),options);
+            usedFps=options.getInt("fps");usedQuality=options.getInt("imageQuality");
+        }
         progress.checkCancelled();if(encoded==null)throw new IOException(UiText.t("A imagem não coube no limite. Escolha outra imagem ou ajuste o enquadramento."));if(encoded.length>imageLimit)throw new TooLargeException(encoded.length,imageLimit,usedFps,usedQuality);
         int[] webp=NativeMedia.webpInfo(encoded);if(webp[0]!=512||webp[1]!=512)throw new IOException(UiText.t("O WebP não ficou em 512×512."));if(animated&&webp[2]<2)throw new IOException(UiText.t("Este trecho não tem movimento. Use uma imagem em um pacote estático ou escolha outro trecho."));
         progress.checkCancelled();if(reusedImage==null)Files.write(output.toPath(),encoded);

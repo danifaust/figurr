@@ -18,6 +18,15 @@ final class MediaPlan {
         else return "silent";
         return new JSONArray().put(source).put((long)(start*1000000)).put((long)((start+duration)*1000000)).put(o.optInt("audioBitrate",32)).put(o.optBoolean("normalize",true)).toString();
     }
+    static boolean onlyFramingChanged(JSONObject previous,JSONObject item,JSONObject settings){
+        try{
+            if(previous.optBoolean("draft")||!previous.has("image")||previous.optLong("imageBytes")<=0||previous.optLong("imageBytes")>Rules.ANIMATED_IMAGE_LIMIT_BYTES||!previous.getString("source").equals(item.getString("source")))return false;
+            JSONObject old=previous.getJSONObject("settings");
+            JSONObject comparison=new JSONObject(settings.toString());
+            for(String key:new String[]{"zoom","panX","panY"})comparison.put(key,old.optDouble(key,key.equals("zoom")?1:0));
+            return !imageKey(previous,old).equals(imageKey(item,settings))&&imageKey(previous,old).equals(imageKey(item,comparison));
+        }catch(Exception invalid){return false;}
+    }
     static boolean sameImage(JSONObject previous,JSONObject current,JSONObject settings){try{return !previous.optBoolean("draft")&&previous.has("image")&&previous.has("settings")&&imageKey(previous,previous.getJSONObject("settings")).equals(imageKey(current,settings));}catch(Exception invalid){return false;}}
     static boolean sameAudio(JSONObject previous,JSONObject current,JSONObject settings){try{return !previous.optBoolean("draft")&&previous.has("settings")&&audioKey(previous,previous.getJSONObject("settings")).equals(audioKey(current,settings));}catch(Exception invalid){return false;}}
 }
