@@ -22,6 +22,25 @@ test('texture proxy increases initial size; invalid inputs remain finite',()=>{a
 
 test('exactly matching previous conversion is a measurement, not a broad estimate',()=>{const e=estimate(sticker,options,{samples:[{...options,bytes:831194}]});assert.equal(e.image.basis,'measured');assert.equal(e.image.min,831194);assert.equal(e.image.max,831194);});
 test('codec probe replaces the coarse model only for the exact image settings',()=>{const probe={model:2,settings:options,expected:810000,min:729000,max:891000,margin:.1,sampledFrames:30,totalFrames:120};const e=estimate(sticker,options,{probes:[probe]});assert.equal(e.image.basis,'probe');assert.equal(e.image.expected,810000);assert.notEqual(estimate(sticker,{...options,start:1},{probes:[probe]}).image.basis,'probe');assert.notEqual(estimate(sticker,{...options,zoom:2},{probes:[probe]}).image.basis,'probe');});
+test('measurements of unedited art are invalidated by an overlay while audio measurements remain valid',()=>{
+ const probe={model:2,settings:options,expected:440_000,min:440_000,max:440_000,exact:true,audioKey:'same-audio',audio:{bytes:36_000}};
+ const edited={...options,composition:{layers:[{kind:'text',text:'Figurr'}],strokes:[]}};
+ const e=estimate(sticker,edited,{samples:[{...options,bytes:440_000}],probes:[probe],hasSound:true,audioKey:'same-audio'});
+ assert.notEqual(e.image.basis,'measured');
+ assert.ok(e.image.min<e.image.expected&&e.image.max>e.image.expected);
+ assert.equal(e.audio.expected,36_000);
+ const guidesOnly={...options,composition:{layers:[],strokes:[],cutout:{referenceMs:0,marks:[{kind:'keep',points:[1,1]}]}}};
+ assert.equal(estimate(sticker,guidesOnly,{probes:[probe]}).image.basis,'measured');
+});
+test('scene-quality schedules invalidate image measurements and expire when the cut changes',()=>{
+ const plan={startMs:0,durationMs:9990,changes:[[0,-5],[1500,5]]};
+ const settings={...options,sceneQuality:plan};
+ const old={model:2,settings:options,expected:480000,min:480000,max:480000,exact:true};
+ assert.notEqual(estimate(sticker,settings,{probes:[old]}).image.basis,'measured');
+ const {key}=createRequire(import.meta.url)('../app/src/main/assets/size-estimate.js');
+ assert.equal(key({...settings,start:.1}),key({...options,start:.1}));
+ assert.notEqual(key(settings),key(options));
+});
 test('measured audio is invalidated by a changed audio signature',()=>{const probe={model:2,settings:options,expected:800000,min:720000,max:880000,margin:.1,audioKey:'original',audio:{bytes:54455}};const same=estimate(sticker,options,{probes:[probe],hasSound:true,audioKey:'original'}),changed=estimate(sticker,options,{probes:[probe],hasSound:true,audioKey:'new-bitrate'});assert.equal(same.audio.min,54455);assert.equal(same.audio.max,54455);assert.notEqual(changed.audio.min,changed.audio.max);});
 
 test('audio already converted with unchanged settings is shown as measured',()=>{const s={...sticker,draft:false,settings:options,soundBytes:54455};const {audioKey}=createRequire(import.meta.url)('../app/src/main/assets/size-estimate.js');const e=estimate(s,options,{hasSound:true,audioKey:audioKey(s,options)});assert.equal(e.audio.basis,'measured');assert.equal(e.audio.min,e.audio.max);assert.notEqual(audioKey(s,options),audioKey(s,{...options,normalize:false}));});

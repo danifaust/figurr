@@ -108,8 +108,8 @@ necessário criar outra chave de upload ou uma chave JSON de conta de serviço.
    e consulta a faixa interna; não envia AAB. Essa opção tem prioridade quando
    combinada com as demais.
 2. Para um novo envio, aumente `versionCode` acima do maior código já aceito na
-   Play Console. O Figurr 1.0.1 usou o código **19**. O Figurr 1.0.2 usa o
-   código **20**.
+   Play Console. O Figurr 1.0.2 usou o código **20**. O Figurr 1.0.3 usa o
+   código **21**.
 3. Após os testes, execute na `main` **Publish to Google Play internal testing**
    (`publish_internal`). O CI compila, testa, assina e envia à faixa interna.
    Notas pt-BR opcionais podem ser fornecidas no formulário; por padrão são

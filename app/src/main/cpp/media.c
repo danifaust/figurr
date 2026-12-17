@@ -35,17 +35,24 @@ JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_yuv(JNIEnv *env,jcl
     AndroidBitmap_unlockPixels(env,target);
 }
 
-JNIEXPORT jlong JNICALL Java_com_danifaust_figurr_NativeMedia_begin(JNIEnv *env,jclass cls,jint quality) {
+static jlong begin_animation(JNIEnv *env,jint quality,jboolean compact) {
     Animation *a=calloc(1,sizeof(*a));
     if(!a) { fail(env,"Sem memória para codificar a animação.");return 0; }
     WebPAnimEncoderOptions options; WebPAnimEncoderOptionsInit(&options); options.anim_params.loop_count=0;
     options.minimize_size=1;
+    options.allow_mixed=compact;
     a->encoder=WebPAnimEncoderNew(512,512,&options);
-    WebPConfigInit(&a->config); a->config.quality=quality; a->config.method=4; a->config.thread_level=1;
+    WebPConfigInit(&a->config); a->config.quality=quality; a->config.method=compact?5:4; a->config.thread_level=1;
     if(!a->encoder) {free(a);fail(env,"Não foi possível iniciar o WebP.");return 0;}
     return (jlong)(intptr_t)a;
 }
-JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_frame(JNIEnv *env,jclass cls,jlong handle,jobject bitmap,jint timestamp) {
+JNIEXPORT jlong JNICALL Java_com_danifaust_figurr_NativeMedia_begin(JNIEnv *env,jclass cls,jint quality) {
+    return begin_animation(env,quality,JNI_FALSE);
+}
+JNIEXPORT jlong JNICALL Java_com_danifaust_figurr_NativeMedia_beginConfigured(JNIEnv *env,jclass cls,jint quality,jboolean compact) {
+    return begin_animation(env,quality,compact);
+}
+static void encode_frame(JNIEnv *env,jlong handle,jobject bitmap,jint timestamp,jint quality) {
     Animation *a=(Animation*)(intptr_t)handle; AndroidBitmapInfo info; void *pixels=NULL;
     if(!a || AndroidBitmap_getInfo(env,bitmap,&info)!=0 || info.width!=512 || info.height!=512 || info.format!=ANDROID_BITMAP_FORMAT_RGBA_8888) {fail(env,"Quadro inválido para WebP.");return;}
     if(AndroidBitmap_lockPixels(env,bitmap,&pixels)!=0){fail(env,"Não foi possível ler o quadro.");return;}
@@ -58,9 +65,18 @@ JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_frame(JNIEnv *env,j
     }
     AndroidBitmap_unlockPixels(env,bitmap);
     WebPPicture picture;WebPPictureInit(&picture);picture.width=512;picture.height=512;picture.use_argb=1;
-    int ok=WebPPictureImportRGBA(&picture,rgba,512*4) && WebPAnimEncoderAdd(a->encoder,&picture,timestamp,&a->config);
+    WebPConfig config=a->config;
+    if(quality>=0)config.quality=quality;
+    int ok=WebPPictureImportRGBA(&picture,rgba,512*4) && WebPAnimEncoderAdd(a->encoder,&picture,timestamp,&config);
     WebPPictureFree(&picture);free(rgba);
     if(!ok)fail(env,"Falha ao codificar um quadro da animação.");
+}
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_frame(JNIEnv *env,jclass cls,jlong handle,jobject bitmap,jint timestamp) {
+    encode_frame(env,handle,bitmap,timestamp,-1);
+}
+JNIEXPORT void JNICALL Java_com_danifaust_figurr_NativeMedia_frameAtQuality(JNIEnv *env,jclass cls,jlong handle,jobject bitmap,jint timestamp,jint quality) {
+    if(quality<20 || quality>90){fail(env,"Qualidade do quadro inválida.");return;}
+    encode_frame(env,handle,bitmap,timestamp,quality);
 }
 JNIEXPORT jbyteArray JNICALL Java_com_danifaust_figurr_NativeMedia_finish(JNIEnv *env,jclass cls,jlong handle,jint duration) {
     Animation *a=(Animation*)(intptr_t)handle;WebPData data;WebPDataInit(&data);jbyteArray result=NULL;

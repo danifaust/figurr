@@ -10,7 +10,8 @@ All media processing happens locally. No ads, account, or access to your chats.
 The source code is publicly available under a [noncommercial license](LICENSE).
 
 - Create static and animated stickers from photos, GIFs, WebP files, and videos.
-- Trim clips, adjust framing and zoom, and fit animations within 512 KB.
+- Trim clips, adjust framing and zoom, and fit animations within 512 KB, prioritizing the selected frame rate.
+- Edit text, drawings, stamps, transparency, and outlines in the artwork editor.
 - Add an audio file or record your own voice, with independent audio settings.
 - Organize packs, rename and remove stickers, choose covers, and export ZIPs.
 - Import ZIP packs, individual media files, or images arranged in a grid.

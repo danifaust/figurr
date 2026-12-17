@@ -50,25 +50,82 @@ final class MediaEngine {
         if(!java.util.Arrays.asList(512,448,384,320,256,192,128).contains(o.optInt("detailSize",512)))throw new IOException(UiText.t("Confira o nível de detalhe da imagem."));
         double soundStart=o.optDouble("soundStart",0),soundDuration=o.optDouble("soundDuration",10);
         if(!Double.isFinite(soundStart)||soundStart<0||soundStart>2147483||!Double.isFinite(soundDuration)||soundDuration<.1||soundDuration>10)throw new IOException(UiText.t("Confira o corte do áudio (até 10 segundos)."));
+        Composition.validate(o);
+        SceneQuality.validate(o);
     }
-    Bitmap decodeImage(File source)throws Exception{
-        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(source),(decoder,info,s)->{decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);decoder.setTargetSampleSize(Math.max(1,(int)Math.ceil(Math.max(info.getSize().getWidth(),info.getSize().getHeight())/2048.0)));});
+    Bitmap decodeImage(File source)throws Exception{return decodeImage(source,2048);}
+    Bitmap decodeImage(File source,int maxSize)throws Exception{
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(source),(decoder,info,s)->{decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);decoder.setTargetSampleSize(Math.max(1,(int)Math.ceil(Math.max(info.getSize().getWidth(),info.getSize().getHeight())/(double)maxSize)));});
     }
-    static Bitmap frame(Bitmap image,JSONObject settings)throws Exception{
+    static Bitmap frame(Bitmap image,JSONObject settings)throws Exception{return frame(image,settings,null,0);}
+    static Bitmap frame(Bitmap image,JSONObject settings,Composition composition,int elapsedMs)throws Exception{
         Bitmap output=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(output);double zoom=settings.optDouble("zoom",1),scale=Math.min(512.0/image.getWidth(),512.0/image.getHeight())*zoom;
         float w=(float)(image.getWidth()*scale),h=(float)(image.getHeight()*scale),x=(512-w)/2+(float)settings.optDouble("panX",0)*2.56f,y=(512-h)/2+(float)settings.optDouble("panY",0)*2.56f;
-        c.drawBitmap(image,null,new RectF(x,y,x+w,y+h),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));Bitmap detailed=detailFrame(output,settings.optInt("detailSize",512));if(detailed!=output)output.recycle();return detailed;
+        RectF framing=new RectF(x,y,x+w,y+h);
+        try{
+            c.drawBitmap(image,null,framing,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            if(composition!=null)composition.apply(output,framing,elapsedMs);
+            Bitmap detailed=detailFrame(output,settings.optInt("detailSize",512));
+            if(detailed!=output)output.recycle();return detailed;
+        }catch(Exception failure){output.recycle();throw failure;}
+    }
+    Composition composition(File src,String name,JSONObject info,JSONObject settings,boolean baseOnly)throws Exception{
+        JSONObject data=Composition.data(settings),cutout=data==null?null:data.optJSONObject("cutout");
+        Bitmap reference=null;
+        try{
+            if(SubjectCutout.ready(cutout)){
+                int max=Math.max(0,info.optInt("durationMs")-1);
+                reference=originalFrame(src,name,info,Math.min(max,cutout.getInt("referenceMs")));
+            }
+            return new Composition(store,settings,reference,baseOnly);
+        }finally{if(reference!=null)reference.recycle();}
+    }
+    private Bitmap originalFrame(File src,String name,JSONObject info,int time)throws Exception{
+        if(info.getString("kind").equals("image"))return decodeImage(src);
+        try(FrameSource frames=new FrameSource(src,name,info)){return frames.at(time);}
+    }
+    byte[] artPreview(JSONObject item,JSONObject settings,int time)throws Exception{return artPreview(item,settings,time,false);}
+    byte[] artPreview(JSONObject item,JSONObject settings,int time,boolean renderLayers)throws Exception{
+        checkSettings(settings);
+        File src=store.source(item.getString("source"));String name=item.getString("originalName");
+        JSONObject info=item.getJSONObject("info");
+        int bounded=Math.max(0,Math.min(time,info.optInt("durationMs")-1));
+        Bitmap raw=originalFrame(src,name,info,bounded);
+        try(Composition composition=composition(src,name,info,settings,!renderLayers)){
+            Bitmap frame=frame(raw,settings,composition,bounded-MediaPlan.startMs(settings));
+            try(ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                if(!frame.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException(UiText.t("Não foi possível gerar a prévia."));
+                return out.toByteArray();
+            }finally{frame.recycle();}
+        }finally{raw.recycle();}
+    }
+    static Bitmap renderFrame(FrameSource frames,JSONObject settings,Composition composition,int start,int timestamp)throws Exception{
+        Bitmap raw=frames.at(start+timestamp);
+        try{return frame(raw,settings,composition,timestamp);}finally{raw.recycle();}
     }
     static Bitmap detailFrame(Bitmap original,int size){if(size==512)return original;Bitmap small=Bitmap.createScaledBitmap(original,size,size,true);try{return Bitmap.createScaledBitmap(small,512,512,true);}finally{small.recycle();}}
+    JSONObject automaticSettings(JSONObject item,JSONObject options,Progress progress)throws Exception{
+        progress.planned(true,false);
+        progress.checkCancelled();
+        byte[] first=encodeForFit(item,options,progress);
+        String source=item.getString("source");
+        int limit=Rules.ANIMATED_IMAGE_LIMIT_BYTES;
+        if(first.length<=limit&&NativeMedia.webpInfo(first)[2]>=2){
+            fitCache.put(source,options,first);
+            return options;
+        }
+        return new AutoFit(store,fitCache).fit(item,options,progress,first.length).getJSONObject("settings");
+    }
     byte[] encodeForFit(JSONObject item,JSONObject options,Progress progress)throws Exception{
         checkSettings(options);File src=store.source(item.getString("source"));JSONObject info=item.getJSONObject("info");int start=(int)Math.round(options.optDouble("start",0)*1000),duration=(int)Math.min(9990,Math.round(options.optDouble("duration",5)*1000));duration=Math.min(duration,info.getInt("durationMs")-start);
         if(duration<500)throw new IOException(UiText.t("O trecho deve ter pelo menos 0,5 s."));return encodeAnimation(src,item.getString("originalName"),info,options,start,duration,progress);
     }
     private byte[] encodeAnimation(File src,String original,JSONObject info,JSONObject options,int start,int duration,Progress progress)throws Exception{
         int fps=options.optInt("fps",12),quality=options.optInt("imageQuality",50);
-        try(FrameSource source=new FrameSource(src,original,info,start,duration,progress)){
-            progress.update(UiText.t("Convertendo uma vez · ")+fps+UiText.t(" FPS · qualidade ")+quality+"…");long handle=NativeMedia.begin(quality);
-            try{int count=Math.max(2,(int)Math.ceil(duration*fps/1000.0));for(int i=0;i<count;i++){progress.checkCancelled();int timestamp=(int)Math.round(i*duration/(double)count);if(i%Math.max(1,fps)==0)progress.update(UiText.t("Quadro ")+(i+1)+UiText.t(" de ")+count+"…");Bitmap raw=source.at(start+timestamp),bitmap=frame(raw,options);raw.recycle();try{NativeMedia.frame(handle,bitmap,timestamp);}finally{bitmap.recycle();}}
+        SceneQuality.Encoder sceneQuality=new SceneQuality.Encoder(options);
+        try(Composition composition=composition(src,original,info,options,false);FrameSource source=new FrameSource(src,original,info,start,duration,progress)){
+            progress.update(UiText.t("Convertendo uma vez · ")+fps+UiText.t(" FPS · qualidade ")+quality+"…");long handle=NativeMedia.beginConfigured(quality,options.optBoolean("compact"));
+            try{int count=Math.max(2,(int)Math.ceil(duration*fps/1000.0));for(int i=0;i<count;i++){progress.checkCancelled();int timestamp=(int)Math.round(i*duration/(double)count);if(i%Math.max(1,fps)==0)progress.update(UiText.t("Quadro ")+(i+1)+UiText.t(" de ")+count+"…");Bitmap bitmap=renderFrame(source,options,composition,start,timestamp);try{sceneQuality.frame(handle,bitmap,timestamp,timestamp);}finally{bitmap.recycle();}}
                 progress.checkCancelled();long done=handle;handle=0;return NativeMedia.finish(done,duration);
             }finally{if(handle!=0)NativeMedia.abandon(handle);}
         }
@@ -90,22 +147,31 @@ final class MediaEngine {
         int fps=options.optInt("fps",12),quality=options.optInt("imageQuality",50),total=Math.max(2,(int)Math.ceil(duration*fps/1000.0));
         boolean exact=total<=32;int length=exact?total:Math.min(8,Math.max(4,(int)Math.round(fps*.5))),count=exact?1:5;
         int[] starts=SizeProbe.starts(total,length,count);SizeProbe.Window[] windows=new SizeProbe.Window[count];
-        try(FrameSource frames=new FrameSource(src,name,info,start,duration,progress)){
-            for(int w=0;w<count;w++)windows[w]=probeWindow(frames,options,start,duration,total,starts[w],length,quality,progress,UiText.t("Amostra ")+(w+1)+UiText.t(" de ")+count);
+        try(Composition composition=composition(src,name,info,options,false)){
+            try(FrameSource frames=new FrameSource(src,name,info,start,duration,progress)){
+                for(int w=0;w<count;w++)windows[w]=probeWindow(frames,options,composition,start,duration,total,starts[w],length,quality,progress,UiText.t("Amostra ")+(w+1)+UiText.t(" de ")+count);
+            }
+            // Very little motion in the samples is insufficient evidence for extrapolation.
+            // A complete image-only measurement is cheap for these mostly static clips.
+            boolean still=true;for(SizeProbe.Window w:windows)if(w.delta>32)still=false;
+            if(still&&!exact){
+                progress.update(UiText.t("Conferindo movimento no trecho completo…"));
+                try(FrameSource frames=new FrameSource(src,name,info,start,duration,progress)){
+                    windows=new SizeProbe.Window[]{probeWindow(frames,options,composition,start,duration,total,0,total,quality,progress,UiText.t("Conferindo quadros"))};
+                }
+                exact=true;
+            }
         }
-        // Very little motion in the samples is insufficient evidence for extrapolation.
-        // A complete image-only measurement is cheap for these mostly static clips.
-        boolean still=true;for(SizeProbe.Window w:windows)if(w.delta>32)still=false;
-        if(still&&!exact){progress.update(UiText.t("Conferindo movimento no trecho completo…"));try(FrameSource frames=new FrameSource(src,name,info,start,duration,progress)){windows=new SizeProbe.Window[]{probeWindow(frames,options,start,duration,total,0,total,quality,progress,UiText.t("Conferindo quadros"))};}exact=true;}
         long expected=exact?windows[0].total:SizeProbe.predict(windows,total);double margin=exact?0:SizeProbe.margin(windows);
         return new JSONObject().put("model",2).put("settings",new JSONObject(options.toString())).put("expected",expected).put("min",Math.round(expected*(1-margin))).put("max",Math.round(expected*(1+margin))).put("margin",margin).put("exact",exact).put("sampledFrames",exact?total:count*length).put("totalFrames",total).put("elapsedMs",SystemClock.elapsedRealtime()-began);
     }
-    private static SizeProbe.Window probeWindow(FrameSource source,JSONObject options,int start,int duration,int total,int first,int length,int quality,Progress progress,String label)throws Exception{
-        long handle=NativeMedia.begin(quality);int base=(int)Math.round(first*duration/(double)total);
+    private static SizeProbe.Window probeWindow(FrameSource source,JSONObject options,Composition composition,int start,int duration,int total,int first,int length,int quality,Progress progress,String label)throws Exception{
+        SceneQuality.Encoder sceneQuality=new SceneQuality.Encoder(options);
+        long handle=NativeMedia.beginConfigured(quality,options.optBoolean("compact"));int base=(int)Math.round(first*duration/(double)total);
         try{for(int i=0;i<length;i++){
             progress.checkCancelled();if(i%4==0)progress.update(label+UiText.t(" · quadro ")+(i+1)+"/"+length);
-            int timestamp=(int)Math.round((first+i)*duration/(double)total);Bitmap raw=source.at(start+timestamp),bitmap=frame(raw,options);raw.recycle();
-            try{NativeMedia.frame(handle,bitmap,timestamp-base);}finally{bitmap.recycle();}
+            int timestamp=(int)Math.round((first+i)*duration/(double)total);Bitmap bitmap=renderFrame(source,options,composition,start,timestamp);
+            try{sceneQuality.frame(handle,bitmap,timestamp-base,timestamp);}finally{bitmap.recycle();}
         }progress.checkCancelled();long completed=handle;handle=0;return SizeProbe.inspect(NativeMedia.finish(completed,(int)Math.round((first+length)*duration/(double)total)-base),length);
         }finally{if(handle!=0)NativeMedia.abandon(handle);}
     }
@@ -139,7 +205,11 @@ final class MediaEngine {
         String imageName=reusedImage!=null?previous.getString("image"):id+"-"+UUID.randomUUID()+".webp";File output=new File(store.directory(packId),imageName);
         if(!renderImage){progress.update(reusedImage!=null?UiText.t("Reutilizando a imagem já salva…"):UiText.t("Reutilizando o ajuste já verificado…"));}
         else if(!animated){
-            progress.update(UiText.t("Ajustando imagem em 512 pixels…"));Bitmap source=decodeImage(src),bitmap=frame(source,options);source.recycle();
+            progress.update(UiText.t("Ajustando imagem em 512 pixels…"));Bitmap bitmap;
+            try(Composition composition=composition(src,original,info,options,false)){
+                Bitmap source=decodeImage(src);
+                try{bitmap=frame(source,options,composition,0);}finally{source.recycle();}
+            }
             try{for(int quality:new int[]{90,80,65,50,35,20}){ByteArrayOutputStream bytes=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.WEBP,quality,bytes);if(bytes.size()<=imageLimit){encoded=bytes.toByteArray();usedQuality=quality;break;}}}finally{bitmap.recycle();}
         }else encoded=encodeAnimation(src,original,info,options,start,duration,progress);
         progress.checkCancelled();if(encoded==null)throw new IOException(UiText.t("A imagem não coube no limite. Escolha outra imagem ou ajuste o enquadramento."));if(encoded.length>imageLimit)throw new TooLargeException(encoded.length,imageLimit,usedFps,usedQuality);

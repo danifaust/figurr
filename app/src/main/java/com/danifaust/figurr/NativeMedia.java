@@ -4,7 +4,9 @@ import java.io.IOException;
 final class NativeMedia {
     static { System.loadLibrary("sticker_media"); }
     static native long begin(int quality) throws IOException;
+    static native long beginConfigured(int quality,boolean compact) throws IOException;
     static native void frame(long animation, Bitmap bitmap, int timestamp) throws IOException;
+    static native void frameAtQuality(long animation,Bitmap bitmap,int timestamp,int quality)throws IOException;
     static native byte[] finish(long animation, int duration) throws IOException;
     static native void abandon(long animation);
     static native int[] webpInfo(byte[] data);
